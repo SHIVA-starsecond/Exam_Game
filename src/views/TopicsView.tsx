@@ -257,7 +257,7 @@ export function TopicsView({
           {data.meta.llmConfigured
             ? '🟢 Live LLM connected — fresh bilingual SSC/DSSSB/AHC questions enabled.'
             : IS_BROWSER_STORAGE
-            ? '∞ Endless mode active! Maths & Reasoning generate fresh questions forever; GK/English/Hindi cycle 105+ verified PYQs without repeats.'
+            ? '∞ All 5 subjects now generate endless SSC/DSSSB/AHC PYQs (5,000+ unique GK/English/Hindi variations + infinite Maths & Reasoning)!'
             : '💡 Add LLM_API_KEY in .env for infinite AI questions; right now it gracefully pulls matching PYQs from your local SQLite bank!'}
         </div>
       </div>

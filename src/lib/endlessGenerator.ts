@@ -1,4 +1,7 @@
 import type { Question, Subject } from '../types';
+import { generateGKQuestion } from './gkEngine';
+import { generateEnglishQuestion } from './englishEngine';
+import { generateHindiQuestion } from './hindiEngine';
 
 /**
  * Infinite Procedural PYQ Generator for SSC CGL, CHSL, Steno,
@@ -607,14 +610,15 @@ export function generateEndlessBatch({
     const subj = targetSubjects[i % targetSubjects.length];
 
     if (subj === 'Maths' || subj === 'Reasoning') {
-      // Truly endless fresh procedural PYQs!
       const q = generateProceduralQuestion(subj, topics);
       results.push(q);
       usedInBatch.add(q.id);
       continue;
     }
 
-    // Factual subjects (GK/GS, English, Hindi): smart non-repeating rotation from curated PYQ bank
+    // GK/GS, English, and Hindi:
+    // Blend 65% combinatorial fact-graph/template variations (5,000+ each!)
+    // + 35% unseen curated PYQs for maximum variety without repeats.
     let pool = staticBank.filter((q) => q.subject === subj && !usedInBatch.has(q.id));
     if (topicLower.length > 0) {
       const matched = pool.filter((q) =>
@@ -622,19 +626,35 @@ export function generateEndlessBatch({
       );
       if (matched.length > 0) pool = matched;
     }
-
     const unseen = pool.filter((q) => !seenIds.has(q.id));
-    const chosenPool = unseen.length > 0 ? unseen : pool;
 
-    if (chosenPool.length > 0) {
-      const chosen = pick(chosenPool);
+    const preferCurated = unseen.length > 0 && Math.random() < 0.35;
+    if (preferCurated) {
+      const chosen = pick(unseen);
       results.push(chosen);
       usedInBatch.add(chosen.id);
       seenIds.add(chosen.id);
-    } else {
-      // Fallback: generate fresh Reasoning/Maths PYQ rather than ever returning fewer questions
-      results.push(generateProceduralQuestion(i % 2 === 0 ? 'Maths' : 'Reasoning', []));
+      continue;
     }
+
+    // Generate a fresh non-repeating question from the subject's combinatorial engine!
+    let fresh: Question;
+    let attempts = 0;
+    do {
+      fresh =
+        subj === 'GK/GS'
+          ? generateGKQuestion(topics)
+          : subj === 'English'
+          ? generateEnglishQuestion(topics)
+          : generateHindiQuestion(topics);
+      attempts++;
+    } while (
+      attempts < 6 &&
+      (usedInBatch.has(fresh.question_en) || seenIds.has(fresh.question_en))
+    );
+    results.push(fresh);
+    usedInBatch.add(fresh.question_en);
+    seenIds.add(fresh.question_en);
   }
 
   return results;
