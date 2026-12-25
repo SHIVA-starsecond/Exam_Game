@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Clock, Swords, Trophy } from 'lucide-react';
 import type { BootstrapData, RadarItem } from '../types';
+import { StudyHeatmap } from '../components/StudyHeatmap';
 
 interface RadarViewProps {
   data: BootstrapData;
@@ -75,6 +76,13 @@ export function RadarView({ data, onStartRevenge }: RadarViewProps) {
           Spot sneaky topics early & battle past mistakes until they’re defeated.
         </p>
       </div>
+
+      {/* GitHub / LeetCode-style Study Heatmap */}
+      <StudyHeatmap
+        dailyActivity={data.dailyActivity || {}}
+        dailyStreak={data.user.daily_streak}
+        colorMode={data.user.color_mode}
+      />
 
       {/* Mistake Revenge Callout */}
       <div className="surface-card p-4 md:p-5 space-y-3">

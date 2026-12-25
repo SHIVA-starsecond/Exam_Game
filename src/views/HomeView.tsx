@@ -15,6 +15,7 @@ import {
 import type { BootstrapData, GameMode, Language, Subject } from '../types';
 import { IS_BROWSER_STORAGE } from '../lib/api';
 import { PwaBanner } from '../components/PwaBanner';
+import { StudyHeatmap } from '../components/StudyHeatmap';
 
 interface HomeViewProps {
   data: BootstrapData;
@@ -382,6 +383,13 @@ export function HomeView({
           </motion.button>
         </div>
       </div>
+
+      {/* GitHub / LeetCode-style Activity Heatmap */}
+      <StudyHeatmap
+        dailyActivity={data.dailyActivity || {}}
+        dailyStreak={user.daily_streak}
+        colorMode={user.color_mode}
+      />
 
       {/* Tiny Footer Pill */}
       <div className="surface-soft rounded-2xl px-4 py-3 flex items-center justify-between text-xs">

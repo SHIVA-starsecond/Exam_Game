@@ -230,6 +230,7 @@ export default function App() {
             rank: result.rank,
             radar: result.radar,
             mistakes: result.mistakes,
+            dailyActivity: result.dailyActivity ?? prev.dailyActivity,
             sessions: [result.session, ...prev.sessions].slice(0, 15),
           }
         : prev
