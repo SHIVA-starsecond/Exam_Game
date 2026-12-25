@@ -5,6 +5,10 @@ export const RANKS = [
   { name: 'Combo Queen', title: 'Combo Champion', minXp: 1200, icon: '🔥', color: '#fb923c' },
   { name: 'Inspector', title: 'Exam Inspector', minXp: 2000, icon: '🛡️', color: '#facc15' },
   { name: 'Secretariat Boss', title: 'Secretariat Boss', minXp: 3200, icon: '👑', color: '#f472b6' },
+  { name: 'Under Secretary', title: 'Under Secretary', minXp: 4500, icon: '📜', color: '#60a5fa' },
+  { name: 'Director', title: 'Ministry Director', minXp: 6000, icon: '🏛️', color: '#2dd4bf' },
+  { name: 'Joint Secretary', title: 'Joint Secretary', minXp: 8000, icon: '🎖️', color: '#c084fc' },
+  { name: 'Cabinet Secretary', title: 'Cabinet Secretary', minXp: 10000, icon: '🏆', color: '#fbbf24' },
 ];
 
 export const THEMES = [
@@ -92,6 +96,7 @@ export const BADGES = [
 ];
 
 export function computeRank(xp) {
+  const PRESTIGE_STEP = 1500;
   let current = RANKS[0];
   let next = RANKS[1] || null;
   for (let i = 0; i < RANKS.length; i++) {
@@ -100,14 +105,29 @@ export function computeRank(xp) {
       next = RANKS[i + 1] || null;
     }
   }
-  const progress = next
-    ? Math.min(100, Math.round(((xp - current.minXp) / (next.minXp - current.minXp)) * 100))
-    : 100;
+  if (!next) {
+    const extraXp = Math.max(0, xp - current.minXp);
+    const prestigeLv = Math.floor(extraXp / PRESTIGE_STEP) + 1;
+    const lvStart = current.minXp + (prestigeLv - 1) * PRESTIGE_STEP;
+    const lvNext = lvStart + PRESTIGE_STEP;
+    const progress = Math.min(100, Math.round(((xp - lvStart) / PRESTIGE_STEP) * 100));
+    const displayName = prestigeLv > 1 ? `${current.name} Lv. ${prestigeLv}` : current.name;
+    return {
+      ...current,
+      name: displayName,
+      title: displayName,
+      xp,
+      nextRank: `${current.name} Lv. ${prestigeLv + 1}`,
+      nextRankXp: lvNext,
+      progress,
+    };
+  }
+  const progress = Math.min(100, Math.round(((xp - current.minXp) / (next.minXp - current.minXp)) * 100));
   return {
     ...current,
     xp,
-    nextRank: next ? next.name : null,
-    nextRankXp: next ? next.minXp : current.minXp,
+    nextRank: next.name,
+    nextRankXp: next.minXp,
     progress,
   };
 }

@@ -50,6 +50,7 @@ function getIsoWeekLabel(date = new Date()): string {
 }
 
 function computeRank(xp: number): RankInfo {
+  const PRESTIGE_STEP = 1500;
   let current = CLIENT_RANKS[0];
   let next: (typeof CLIENT_RANKS)[number] | null = CLIENT_RANKS[1] || null;
   for (let i = 0; i < CLIENT_RANKS.length; i++) {
@@ -58,14 +59,30 @@ function computeRank(xp: number): RankInfo {
       next = CLIENT_RANKS[i + 1] || null;
     }
   }
-  const progress = next
-    ? Math.min(100, Math.round(((xp - current.minXp) / (next.minXp - current.minXp)) * 100))
-    : 100;
+  if (!next) {
+    // Infinite Prestige levels beyond the top rank!
+    const extraXp = Math.max(0, xp - current.minXp);
+    const prestigeLv = Math.floor(extraXp / PRESTIGE_STEP) + 1;
+    const lvStart = current.minXp + (prestigeLv - 1) * PRESTIGE_STEP;
+    const lvNext = lvStart + PRESTIGE_STEP;
+    const progress = Math.min(100, Math.round(((xp - lvStart) / PRESTIGE_STEP) * 100));
+    const displayName = prestigeLv > 1 ? `${current.name} Lv. ${prestigeLv}` : current.name;
+    return {
+      ...current,
+      name: displayName,
+      title: displayName,
+      xp,
+      nextRank: `${current.name} Lv. ${prestigeLv + 1}`,
+      nextRankXp: lvNext,
+      progress,
+    };
+  }
+  const progress = Math.min(100, Math.round(((xp - current.minXp) / (next.minXp - current.minXp)) * 100));
   return {
     ...current,
     xp,
-    nextRank: next ? next.name : null,
-    nextRankXp: next ? next.minXp : current.minXp,
+    nextRank: next.name,
+    nextRankXp: next.minXp,
     progress,
   };
 }

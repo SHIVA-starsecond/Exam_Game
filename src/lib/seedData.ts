@@ -7,6 +7,10 @@ export const CLIENT_RANKS = [
   { name: 'Combo Queen', title: 'Combo Champion', minXp: 1200, icon: '🔥', color: '#fb923c' },
   { name: 'Inspector', title: 'Exam Inspector', minXp: 2000, icon: '🛡️', color: '#facc15' },
   { name: 'Secretariat Boss', title: 'Secretariat Boss', minXp: 3200, icon: '👑', color: '#f472b6' },
+  { name: 'Under Secretary', title: 'Under Secretary', minXp: 4500, icon: '📜', color: '#60a5fa' },
+  { name: 'Director', title: 'Ministry Director', minXp: 6000, icon: '🏛️', color: '#2dd4bf' },
+  { name: 'Joint Secretary', title: 'Joint Secretary', minXp: 8000, icon: '🎖️', color: '#c084fc' },
+  { name: 'Cabinet Secretary', title: 'Cabinet Secretary', minXp: 10000, icon: '🏆', color: '#fbbf24' },
 ];
 
 export const CLIENT_THEMES: ThemeDef[] = [
