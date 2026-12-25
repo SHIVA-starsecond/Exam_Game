@@ -310,7 +310,7 @@ export function HomeView({
         <div className="flex items-center gap-2">
           <Zap className="w-4 h-4" style={{ color: 'var(--primary)' }} />
           <span style={{ color: 'var(--text-muted)' }}>
-            <strong style={{ color: 'var(--text)' }}>{meta.totalQuestions}</strong> PYQ-grade questions ready
+            <strong style={{ color: 'var(--text)' }}>∞ Endless</strong> SSC/DSSSB/AHC PYQs ({meta.totalQuestions} curated + infinite Maths & Reasoning)
           </span>
         </div>
         <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--mint)' }}>

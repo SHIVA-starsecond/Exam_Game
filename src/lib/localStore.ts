@@ -22,7 +22,10 @@ import {
   CLIENT_STARTER_WEEKLY_TOPICS,
   CLIENT_THEMES,
 } from './seedData';
+import { EXPANDED_PYQ_BANK } from './pyqBank';
+import { generateEndlessBatch } from './endlessGenerator';
 
+const ALL_SEEDED_QUESTIONS: Question[] = [...CLIENT_QUESTIONS, ...EXPANDED_PYQ_BANK];
 const STORAGE_KEY = 'examsprint_state_v1';
 
 interface PersistedState {
@@ -33,6 +36,7 @@ interface PersistedState {
   topicStats: (RadarItem & { total_time_ms: number })[];
   sessions: SessionRecord[];
   rewards: CustomReward[];
+  seenIds?: string[];
   nextIds: { wt: number; session: number; reward: number };
 }
 
@@ -101,7 +105,8 @@ function createInitialState(): PersistedState {
       language: 'en',
       sound_enabled: true,
     },
-    questions: CLIENT_QUESTIONS.map((q) => ({ ...q })),
+    questions: ALL_SEEDED_QUESTIONS.map((q) => ({ ...q })),
+    seenIds: [],
     weeklyTopics: CLIENT_STARTER_WEEKLY_TOPICS.map((wt, idx) => ({
       id: idx + 1,
       week_label: currentWeek,
@@ -137,6 +142,17 @@ function loadState(): PersistedState {
     if (raw) {
       const parsed = JSON.parse(raw) as PersistedState;
       if (parsed && parsed.user && Array.isArray(parsed.questions)) {
+        // Auto-merge newly added verified PYQs for existing users without losing progress!
+        const existingIds = new Set(parsed.questions.map((q) => q.id));
+        let added = false;
+        for (const q of ALL_SEEDED_QUESTIONS) {
+          if (!existingIds.has(q.id)) {
+            parsed.questions.push({ ...q });
+            added = true;
+          }
+        }
+        if (!Array.isArray(parsed.seenIds)) parsed.seenIds = [];
+        if (added) saveState(parsed);
         return parsed;
       }
     }
@@ -208,7 +224,7 @@ export const localStore = {
       sessions: state.sessions.slice(0, 15),
       rewards: [...state.rewards].sort((a, b) => a.coin_cost - b.coin_cost || a.id - b.id),
       meta: {
-        totalQuestions: state.questions.length,
+        totalQuestions: state.questions.filter((q) => q.source !== 'endless').length,
         subjectCounts: [...countsMap.entries()].map(([subject, count]) => ({ subject, count })),
         currentWeek: getIsoWeekLabel(),
         llmConfigured: false,
@@ -263,42 +279,72 @@ export const localStore = {
       return { questions: shuffle(active).slice(0, limit), mode: params.mode };
     }
 
-    let pool = [...state.questions];
-    if (params.subjects?.length && !params.subjects.includes('All')) {
-      const filtered = pool.filter((q) => params.subjects!.includes(q.subject));
-      if (filtered.length > 0) pool = filtered;
-    }
+    const seenIds = new Set<string>(state.seenIds || []);
+    const subjectsFilter = (params.subjects || []).filter((s) => s !== 'All') as Subject[];
 
     if (params.mode === 'boss') {
-      const weakTopics = new Set(
+      // Pull up to 2 active mistakes / weak topics + fill remaining with fresh endless PYQs
+      const activeMistakes = shuffle(state.mistakes.filter((m) => m.status === 'active')).slice(0, 2);
+      const bossPool: Question[] = [...activeMistakes];
+      const weakSubjects = [...new Set(
         state.topicStats
           .filter((r) => r.accuracy < 75 || r.avg_speed_sec > 10)
-          .map((r) => r.topic.toLowerCase())
-      );
-      const activeIds = new Set(state.mistakes.filter((m) => m.status === 'active').map((m) => m.id));
-      const tricky = pool.filter((q) => activeIds.has(q.id) || weakTopics.has(q.topic.toLowerCase()));
-      const selected = [...shuffle(tricky)];
-      for (const q of shuffle(pool)) {
-        if (selected.length >= 5) break;
-        if (!selected.some((x) => x.id === q.id)) selected.push(q);
+          .map((r) => r.subject as Subject)
+      )];
+      const fresh = generateEndlessBatch({
+        subjects: weakSubjects.length ? weakSubjects : subjectsFilter,
+        topics: params.topics || [],
+        count: Math.max(0, 5 - bossPool.length),
+        staticBank: state.questions.filter((q) => q.source !== 'endless'),
+        seenIds,
+      });
+      for (const q of fresh) {
+        if (bossPool.length >= 5) break;
+        if (!bossPool.some((x) => x.id === q.id)) bossPool.push(q);
       }
-      return { questions: selected.slice(0, 5), mode: 'boss' as GameMode };
+      // Save generated questions temporarily so session completion, bookmarks, and Revenge Mode work seamlessly
+      state.seenIds = [...seenIds].slice(-120);
+      for (const q of bossPool) {
+        if (q.source === 'endless' && !state.questions.some((x) => x.id === q.id)) {
+          state.questions.push(q);
+        }
+      }
+      if (state.questions.length > 320) {
+        const keepSeed = state.questions.filter((q) => q.source !== 'endless');
+        const keepRecent = state.questions.filter((q) => q.source === 'endless').slice(-120);
+        state.questions = [...keepSeed, ...keepRecent];
+      }
+      saveState(state);
+      return { questions: shuffle(bossPool).slice(0, 5), mode: 'boss' as GameMode };
     }
 
-    if (params.topics?.length) {
-      const lower = params.topics.map((t) => t.toLowerCase());
-      const matches = pool.filter((q) => lower.some((t) => q.topic.toLowerCase().includes(t) || t.includes(q.topic.toLowerCase())));
-      const rest = pool.filter((q) => !matches.includes(q));
-      pool = [...shuffle(matches), ...shuffle(rest)];
-    } else {
-      pool = shuffle(pool);
-    }
+    // Chill / Rapid Fire: endless fresh Maths & Reasoning + smart non-repeating factual PYQ rotation
+    const batch = generateEndlessBatch({
+      subjects: subjectsFilter,
+      topics: params.topics || [],
+      count: limit,
+      staticBank: state.questions.filter((q) => q.source !== 'endless'),
+      seenIds,
+    });
 
-    return { questions: pool.slice(0, limit), mode: params.mode };
+    state.seenIds = [...seenIds].slice(-120);
+    for (const q of batch) {
+      if (q.source === 'endless' && !state.questions.some((x) => x.id === q.id)) {
+        state.questions.push(q);
+      }
+    }
+    if (state.questions.length > 320) {
+      const keepSeed = state.questions.filter((q) => q.source !== 'endless');
+      const keepRecent = state.questions.filter((q) => q.source === 'endless').slice(-120);
+      state.questions = [...keepSeed, ...keepRecent];
+    }
+    saveState(state);
+
+    return { questions: shuffle(batch), mode: params.mode };
   },
 
   async generateQuestions(payload: { subject: string; topics: string[]; count?: number; exam_tag?: string }) {
-    const count = Math.max(1, Math.min(10, payload.count || 5));
+    const count = Math.max(1, Math.min(15, payload.count || 10));
     try {
       const resp = await fetch('/api/generate', {
         method: 'POST',
@@ -317,20 +363,30 @@ export const localStore = {
         }
       }
     } catch {
-      // fall through to local PYQ pool
+      // gracefully use endless procedural + verified PYQ bank
     }
 
     const state = loadState();
-    let pool = state.questions.filter((q) => q.subject === payload.subject);
-    if (pool.length === 0) pool = state.questions;
-    const lower = payload.topics.map((t) => t.toLowerCase());
-    const matched = pool.filter((q) => lower.some((t) => q.topic.toLowerCase().includes(t)));
-    const finalPool = [...shuffle(matched), ...shuffle(pool.filter((q) => !matched.includes(q)))].slice(0, count);
+    const seenIds = new Set<string>(state.seenIds || []);
+    const batch = generateEndlessBatch({
+      subjects: [payload.subject as Subject],
+      topics: payload.topics,
+      count,
+      staticBank: state.questions.filter((q) => q.source !== 'endless'),
+      seenIds,
+    });
+    state.seenIds = [...seenIds].slice(-120);
+    for (const q of batch) {
+      if (q.source === 'endless' && !state.questions.some((x) => x.id === q.id)) {
+        state.questions.push(q);
+      }
+    }
+    saveState(state);
 
     return {
       source: 'seed_fallback' as const,
-      message: 'Pulled matching SSC/DSSSB/AHC PYQs straight from your offline bank!',
-      questions: finalPool,
+      message: `Generated ${batch.length} fresh ${payload.subject} PYQ-style questions! ∞`,
+      questions: batch,
     };
   },
 

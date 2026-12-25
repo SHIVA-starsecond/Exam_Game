@@ -79,7 +79,7 @@ export function TopicsView({
       const res = await api.generateQuestions({
         subject: subj,
         topics: topics.length ? topics : SUBJECT_PRESETS[subj].slice(0, 3),
-        count: 5,
+        count: 10,
         exam_tag: 'SSC CGL',
       });
       if (res.source === 'seed_fallback' && res.message) {
@@ -249,7 +249,7 @@ export function TopicsView({
             style={{ borderColor: 'var(--border)', color: 'var(--sky)' }}
           >
             <Wand2 className="w-4 h-4" />
-            {generating ? 'Building...' : 'Generate AI Quiz'}
+            {generating ? 'Building...' : 'Endless Topic Quiz'}
           </button>
         </div>
 
@@ -257,7 +257,7 @@ export function TopicsView({
           {data.meta.llmConfigured
             ? '🟢 Live LLM connected — fresh bilingual SSC/DSSSB/AHC questions enabled.'
             : IS_BROWSER_STORAGE
-            ? '💡 Instant offline PYQ bank active! Add LLM_API_KEY in Vercel env vars anytime for infinite AI questions.'
+            ? '∞ Endless mode active! Maths & Reasoning generate fresh questions forever; GK/English/Hindi cycle 105+ verified PYQs without repeats.'
             : '💡 Add LLM_API_KEY in .env for infinite AI questions; right now it gracefully pulls matching PYQs from your local SQLite bank!'}
         </div>
       </div>
