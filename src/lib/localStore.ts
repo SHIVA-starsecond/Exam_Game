@@ -1,0 +1,605 @@
+import type {
+  BootstrapData,
+  CustomReward,
+  GameMode,
+  PowerupType,
+  Question,
+  RadarData,
+  RadarItem,
+  RankInfo,
+  SessionCompleteResult,
+  SessionRecord,
+  Subject,
+  UserProfile,
+  WeeklyTopic,
+} from '../types';
+import {
+  CLIENT_BADGES,
+  CLIENT_POWERUP_CATALOG,
+  CLIENT_QUESTIONS,
+  CLIENT_RANKS,
+  CLIENT_STARTER_REWARDS,
+  CLIENT_STARTER_WEEKLY_TOPICS,
+  CLIENT_THEMES,
+} from './seedData';
+
+const STORAGE_KEY = 'examsprint_state_v1';
+
+interface PersistedState {
+  user: UserProfile;
+  questions: Question[];
+  weeklyTopics: WeeklyTopic[];
+  mistakes: Question[];
+  topicStats: (RadarItem & { total_time_ms: number })[];
+  sessions: SessionRecord[];
+  rewards: CustomReward[];
+  nextIds: { wt: number; session: number; reward: number };
+}
+
+function getIsoWeekLabel(date = new Date()): string {
+  const temp = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = temp.getUTCDay() || 7;
+  temp.setUTCDate(temp.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(temp.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((temp.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return `${temp.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+function computeRank(xp: number): RankInfo {
+  let current = CLIENT_RANKS[0];
+  let next: (typeof CLIENT_RANKS)[number] | null = CLIENT_RANKS[1] || null;
+  for (let i = 0; i < CLIENT_RANKS.length; i++) {
+    if (xp >= CLIENT_RANKS[i].minXp) {
+      current = CLIENT_RANKS[i];
+      next = CLIENT_RANKS[i + 1] || null;
+    }
+  }
+  const progress = next
+    ? Math.min(100, Math.round(((xp - current.minXp) / (next.minXp - current.minXp)) * 100))
+    : 100;
+  return {
+    ...current,
+    xp,
+    nextRank: next ? next.name : null,
+    nextRankXp: next ? next.minXp : current.minXp,
+    progress,
+  };
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function createInitialState(): PersistedState {
+  const currentWeek = getIsoWeekLabel();
+  const starterMistakes = ['q-math-1', 'q-hin-5']
+    .map((id) => CLIENT_QUESTIONS.find((q) => q.id === id))
+    .filter((q): q is Question => Boolean(q))
+    .map((q) => ({ ...q, mastered_count: 0, bookmarked: false, status: 'active' as const, wrong_choice: 0 }));
+
+  return {
+    user: {
+      id: 1,
+      name: 'Aspirant',
+      target_exams: ['SSC CGL', 'SSC CHSL', 'SSC Steno', 'AHC Group C & D', 'DSSSB'],
+      daily_streak: 3,
+      last_played_date: new Date().toISOString().slice(0, 10),
+      total_xp: 210,
+      coins: 360,
+      current_rank: 'Rookie',
+      active_theme: 'midnight-neon',
+      color_mode: 'dark',
+      unlocked_themes: ['pastel-calm', 'midnight-neon'],
+      unlocked_badges: ['first-sprint', 'streak-3'],
+      powerups: { fifty_fifty: 3, hint_peek: 3, time_freeze: 2 },
+      negative_marking: false,
+      language: 'en',
+      sound_enabled: true,
+    },
+    questions: CLIENT_QUESTIONS.map((q) => ({ ...q })),
+    weeklyTopics: CLIENT_STARTER_WEEKLY_TOPICS.map((wt, idx) => ({
+      id: idx + 1,
+      week_label: currentWeek,
+      subject: wt.subject,
+      topics: [...wt.topics],
+      created_at: new Date().toISOString(),
+    })),
+    mistakes: starterMistakes,
+    topicStats: [
+      { subject: 'Maths', topic: 'Percentage', attempts: 4, correct: 1, total_time_ms: 52000, accuracy: 25, avg_speed_sec: 13.0 },
+      { subject: 'GK/GS', topic: 'Fundamental Rights', attempts: 5, correct: 5, total_time_ms: 22000, accuracy: 100, avg_speed_sec: 4.4 },
+      { subject: 'English', topic: 'Idioms & Phrases', attempts: 4, correct: 3, total_time_ms: 21000, accuracy: 75, avg_speed_sec: 5.25 },
+      { subject: 'Reasoning', topic: 'Number Series', attempts: 4, correct: 2, total_time_ms: 42000, accuracy: 50, avg_speed_sec: 10.5 },
+      { subject: 'Hindi', topic: 'Sandhi', attempts: 3, correct: 3, total_time_ms: 15000, accuracy: 100, avg_speed_sec: 5.0 },
+      { subject: 'Hindi', topic: 'Paryayvachi', attempts: 3, correct: 1, total_time_ms: 27000, accuracy: 33.3, avg_speed_sec: 9.0 },
+    ],
+    sessions: [],
+    rewards: CLIENT_STARTER_REWARDS.map((r, idx) => ({
+      id: idx + 1,
+      title: r.title,
+      coin_cost: r.coin_cost,
+      emoji: r.emoji,
+      times_redeemed: 0,
+      created_at: new Date().toISOString(),
+    })),
+    nextIds: { wt: 10, session: 1, reward: 10 },
+  };
+}
+
+function loadState(): PersistedState {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as PersistedState;
+      if (parsed && parsed.user && Array.isArray(parsed.questions)) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore corrupt storage and re-seed
+  }
+  const fresh = createInitialState();
+  saveState(fresh);
+  return fresh;
+}
+
+function saveState(state: PersistedState) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function buildRadar(state: PersistedState): RadarData {
+  const mastered: RadarItem[] = [];
+  const warming: RadarItem[] = [];
+  const needs_love: RadarItem[] = [];
+  const sorted = [...state.topicStats].sort((a, b) => a.accuracy - b.accuracy || b.avg_speed_sec - a.avg_speed_sec);
+
+  for (const r of sorted) {
+    const item: RadarItem = {
+      subject: r.subject,
+      topic: r.topic,
+      attempts: r.attempts,
+      correct: r.correct,
+      accuracy: Number(r.accuracy.toFixed(1)),
+      avg_speed_sec: Number(r.avg_speed_sec.toFixed(1)),
+    };
+    if (r.accuracy > 80 && r.avg_speed_sec <= 10) mastered.push({ ...item, bucket: 'mastered' });
+    else if (r.accuracy < 50 || r.avg_speed_sec > 12) needs_love.push({ ...item, bucket: 'needs_love' });
+    else warming.push({ ...item, bucket: 'warming' });
+  }
+
+  return { mastered, warming, needs_love, all: sorted };
+}
+
+function awardBadge(state: PersistedState, badgeId: string): boolean {
+  if (!state.user.unlocked_badges.includes(badgeId)) {
+    state.user.unlocked_badges.push(badgeId);
+    return true;
+  }
+  return false;
+}
+
+export const localStore = {
+  async bootstrap(): Promise<BootstrapData> {
+    const state = loadState();
+    const active = state.mistakes.filter((m) => m.status === 'active');
+    const defeated = state.mistakes.filter((m) => m.status === 'defeated');
+    const countsMap = new Map<string, number>();
+    for (const q of state.questions) countsMap.set(q.subject, (countsMap.get(q.subject) || 0) + 1);
+
+    return {
+      user: state.user,
+      rank: computeRank(state.user.total_xp),
+      ranks: CLIENT_RANKS,
+      themes: CLIENT_THEMES,
+      powerupCatalog: CLIENT_POWERUP_CATALOG,
+      badges: CLIENT_BADGES,
+      weeklyTopics: [...state.weeklyTopics].sort((a, b) => b.id - a.id),
+      mistakes: { active, defeated },
+      radar: buildRadar(state),
+      sessions: state.sessions.slice(0, 15),
+      rewards: [...state.rewards].sort((a, b) => a.coin_cost - b.coin_cost || a.id - b.id),
+      meta: {
+        totalQuestions: state.questions.length,
+        subjectCounts: [...countsMap.entries()].map(([subject, count]) => ({ subject, count })),
+        currentWeek: getIsoWeekLabel(),
+        llmConfigured: false,
+      },
+    };
+  },
+
+  async updateUser(patch: Partial<UserProfile>) {
+    const state = loadState();
+    state.user = { ...state.user, ...patch };
+    saveState(state);
+    return { user: state.user, rank: computeRank(state.user.total_xp) };
+  },
+
+  async saveWeeklyTopics(payload: { week_label?: string; subject: string; topics: string[] }) {
+    const state = loadState();
+    const weekLabel = payload.week_label || getIsoWeekLabel();
+    const cleanTopics = [...new Set(payload.topics.map((t) => t.trim()).filter(Boolean))];
+    const existing = state.weeklyTopics.find(
+      (w) => w.week_label === weekLabel && w.subject === payload.subject
+    );
+    if (existing) {
+      existing.topics = [...new Set([...existing.topics, ...cleanTopics])];
+      saveState(state);
+      return existing;
+    }
+    const created: WeeklyTopic = {
+      id: state.nextIds.wt++,
+      week_label: weekLabel,
+      subject: payload.subject as Subject,
+      topics: cleanTopics,
+      created_at: new Date().toISOString(),
+    };
+    state.weeklyTopics.push(created);
+    saveState(state);
+    return created;
+  },
+
+  async deleteWeeklyTopic(id: number) {
+    const state = loadState();
+    state.weeklyTopics = state.weeklyTopics.filter((w) => w.id !== id);
+    saveState(state);
+    return { ok: true };
+  },
+
+  async fetchQuestions(params: { mode: GameMode; subjects?: string[]; topics?: string[]; limit?: number }) {
+    const state = loadState();
+    const limit = Math.max(1, Math.min(25, params.limit || 10));
+
+    if (params.mode === 'revenge') {
+      const active = state.mistakes.filter((m) => m.status === 'active');
+      return { questions: shuffle(active).slice(0, limit), mode: params.mode };
+    }
+
+    let pool = [...state.questions];
+    if (params.subjects?.length && !params.subjects.includes('All')) {
+      const filtered = pool.filter((q) => params.subjects!.includes(q.subject));
+      if (filtered.length > 0) pool = filtered;
+    }
+
+    if (params.mode === 'boss') {
+      const weakTopics = new Set(
+        state.topicStats
+          .filter((r) => r.accuracy < 75 || r.avg_speed_sec > 10)
+          .map((r) => r.topic.toLowerCase())
+      );
+      const activeIds = new Set(state.mistakes.filter((m) => m.status === 'active').map((m) => m.id));
+      const tricky = pool.filter((q) => activeIds.has(q.id) || weakTopics.has(q.topic.toLowerCase()));
+      const selected = [...shuffle(tricky)];
+      for (const q of shuffle(pool)) {
+        if (selected.length >= 5) break;
+        if (!selected.some((x) => x.id === q.id)) selected.push(q);
+      }
+      return { questions: selected.slice(0, 5), mode: 'boss' as GameMode };
+    }
+
+    if (params.topics?.length) {
+      const lower = params.topics.map((t) => t.toLowerCase());
+      const matches = pool.filter((q) => lower.some((t) => q.topic.toLowerCase().includes(t) || t.includes(q.topic.toLowerCase())));
+      const rest = pool.filter((q) => !matches.includes(q));
+      pool = [...shuffle(matches), ...shuffle(rest)];
+    } else {
+      pool = shuffle(pool);
+    }
+
+    return { questions: pool.slice(0, limit), mode: params.mode };
+  },
+
+  async generateQuestions(payload: { subject: string; topics: string[]; count?: number; exam_tag?: string }) {
+    const count = Math.max(1, Math.min(10, payload.count || 5));
+    try {
+      const resp = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.source === 'llm' && Array.isArray(data.questions) && data.questions.length > 0) {
+          const state = loadState();
+          for (const q of data.questions) {
+            if (!state.questions.some((x) => x.id === q.id)) state.questions.push(q);
+          }
+          saveState(state);
+          return data;
+        }
+      }
+    } catch {
+      // fall through to local PYQ pool
+    }
+
+    const state = loadState();
+    let pool = state.questions.filter((q) => q.subject === payload.subject);
+    if (pool.length === 0) pool = state.questions;
+    const lower = payload.topics.map((t) => t.toLowerCase());
+    const matched = pool.filter((q) => lower.some((t) => q.topic.toLowerCase().includes(t)));
+    const finalPool = [...shuffle(matched), ...shuffle(pool.filter((q) => !matched.includes(q)))].slice(0, count);
+
+    return {
+      source: 'seed_fallback' as const,
+      message: 'Pulled matching SSC/DSSSB/AHC PYQs straight from your offline bank!',
+      questions: finalPool,
+    };
+  },
+
+  async toggleBookmark(question_id: string) {
+    const state = loadState();
+    const q = state.questions.find((x) => x.id === question_id);
+    if (!q) return { bookmarked: false };
+    const existing = state.mistakes.find((m) => m.id === question_id);
+    if (existing) {
+      existing.bookmarked = !existing.bookmarked;
+      saveState(state);
+      return { bookmarked: Boolean(existing.bookmarked) };
+    }
+    state.mistakes.push({
+      ...q,
+      mastered_count: 0,
+      bookmarked: true,
+      status: 'active',
+      wrong_choice: null,
+    });
+    saveState(state);
+    return { bookmarked: true };
+  },
+
+  async usePowerup(type: PowerupType) {
+    const state = loadState();
+    if ((state.user.powerups[type] || 0) <= 0) {
+      throw new Error('Out of this lifeline! Restock in the Shop with Coins.');
+    }
+    state.user.powerups[type] -= 1;
+    saveState(state);
+    return { ok: true, powerups: { ...state.user.powerups } };
+  },
+
+  async buyPowerup(type: PowerupType) {
+    const item = CLIENT_POWERUP_CATALOG.find((p) => p.id === type);
+    if (!item) throw new Error('Invalid power-up');
+    const state = loadState();
+    if (state.user.coins < item.cost) {
+      throw new Error(`Need ${item.cost} Coins to grab ${item.name}!`);
+    }
+    state.user.coins -= item.cost;
+    state.user.powerups[type] = (state.user.powerups[type] || 0) + 1;
+    saveState(state);
+    return { ok: true, user: state.user };
+  },
+
+  async completeSession(payload: {
+    mode: GameMode;
+    answers: { question_id: string; selected_option: number | null; time_ms: number; multiplier: number }[];
+    time_taken_sec: number;
+    best_combo: number;
+    negative_marking: boolean;
+  }): Promise<SessionCompleteResult> {
+    const state = loadState();
+    const subjectsSet = new Set<string>();
+    let correctCount = 0;
+    let wrongCount = 0;
+    let skippedCount = 0;
+    let rawScore = 0;
+    let coinsEarned = 0;
+    let xpEarned = 0;
+    let defeatedNow = 0;
+    const newlyUnlockedBadges: string[] = [];
+
+    for (const ans of payload.answers) {
+      const q =
+        state.questions.find((x) => x.id === ans.question_id) ||
+        state.mistakes.find((x) => x.id === ans.question_id);
+      if (!q) continue;
+      subjectsSet.add(q.subject);
+      const elapsedMs = Math.max(500, ans.time_ms || 5000);
+      const isSkipped = ans.selected_option === null || ans.selected_option === undefined;
+      const isCorrect = !isSkipped && ans.selected_option === q.correct_option;
+
+      if (isSkipped) {
+        skippedCount += 1;
+      } else if (isCorrect) {
+        correctCount += 1;
+        rawScore += 2;
+        const mult = payload.mode === 'rapid' ? Math.min(3, Math.max(1, ans.multiplier || 1)) : 1;
+        coinsEarned += 12 * mult;
+        xpEarned += 20 * mult;
+      } else {
+        wrongCount += 1;
+        if (payload.negative_marking) rawScore -= 0.5;
+      }
+
+      if (!isSkipped) {
+        const stat = state.topicStats.find((s) => s.subject === q.subject && s.topic === q.topic);
+        if (stat) {
+          stat.attempts += 1;
+          stat.correct += isCorrect ? 1 : 0;
+          stat.total_time_ms += elapsedMs;
+          stat.accuracy = (stat.correct / stat.attempts) * 100;
+          stat.avg_speed_sec = stat.total_time_ms / stat.attempts / 1000;
+        } else {
+          state.topicStats.push({
+            subject: q.subject,
+            topic: q.topic,
+            attempts: 1,
+            correct: isCorrect ? 1 : 0,
+            total_time_ms: elapsedMs,
+            accuracy: isCorrect ? 100 : 0,
+            avg_speed_sec: elapsedMs / 1000,
+          });
+        }
+      }
+
+      if (!isCorrect && !isSkipped) {
+        const existing = state.mistakes.find((m) => m.id === q.id);
+        if (existing) {
+          existing.wrong_choice = ans.selected_option;
+          existing.mastered_count = 0;
+          existing.status = 'active';
+        } else {
+          state.mistakes.push({
+            ...q,
+            wrong_choice: ans.selected_option,
+            mastered_count: 0,
+            bookmarked: false,
+            status: 'active',
+          });
+        }
+      } else if (isCorrect && payload.mode === 'revenge') {
+        const m = state.mistakes.find((x) => x.id === q.id);
+        if (m && m.status === 'active') {
+          m.mastered_count = (m.mastered_count || 0) + 1;
+          if (m.mastered_count >= 2) {
+            m.status = 'defeated';
+            defeatedNow += 1;
+            coinsEarned += 40;
+            xpEarned += 60;
+          }
+        }
+      }
+    }
+
+    let bossChestWon = false;
+    if (payload.mode === 'boss' && correctCount >= 3) {
+      bossChestWon = true;
+      coinsEarned += 150;
+      xpEarned += 180;
+    }
+
+    coinsEarned += 20;
+    xpEarned += 25;
+
+    const totalQuestions = payload.answers.length;
+    const accuracy = totalQuestions > 0 ? Number(((correctCount / totalQuestions) * 100).toFixed(1)) : 0;
+    const totalTime = Math.max(1, Math.round(payload.time_taken_sec));
+    const avgSpeedSec = totalQuestions > 0 ? Number((totalTime / totalQuestions).toFixed(1)) : 0;
+
+    const today = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    if (state.user.last_played_date !== today) {
+      state.user.daily_streak =
+        state.user.last_played_date === yesterday ? state.user.daily_streak + 1 : 1;
+      state.user.last_played_date = today;
+    }
+
+    const prevRank = computeRank(state.user.total_xp);
+    state.user.total_xp += xpEarned;
+    state.user.coins += coinsEarned;
+    const nextRank = computeRank(state.user.total_xp);
+    state.user.current_rank = nextRank.name;
+
+    if (awardBadge(state, 'first-sprint')) newlyUnlockedBadges.push('first-sprint');
+    if ((state.user.daily_streak >= 3 || payload.best_combo >= 5) && awardBadge(state, 'streak-3')) {
+      newlyUnlockedBadges.push('streak-3');
+    }
+    if (defeatedNow > 0 && awardBadge(state, 'revenge-slayer')) newlyUnlockedBadges.push('revenge-slayer');
+    if (bossChestWon && awardBadge(state, 'boss-buster')) newlyUnlockedBadges.push('boss-buster');
+
+    const sessionRecord: SessionRecord = {
+      id: state.nextIds.session++,
+      date: new Date().toISOString(),
+      mode: payload.mode,
+      subjects: [...subjectsSet],
+      total_questions: totalQuestions,
+      correct_count: correctCount,
+      wrong_count: wrongCount,
+      skipped_count: skippedCount,
+      score: rawScore,
+      accuracy,
+      time_taken_sec: totalTime,
+      avg_speed_sec: avgSpeedSec,
+      best_combo: payload.best_combo,
+      coins_earned: coinsEarned,
+      xp_earned: xpEarned,
+      negative_marking: payload.negative_marking,
+    };
+    state.sessions.unshift(sessionRecord);
+    saveState(state);
+
+    return {
+      session: sessionRecord,
+      rewards: {
+        coinsEarned,
+        xpEarned,
+        bossChestWon,
+        defeatedNow,
+        rankedUp: nextRank.name !== prevRank.name,
+        newRank: nextRank.name,
+        newlyUnlockedBadges,
+      },
+      user: state.user,
+      rank: nextRank,
+      radar: buildRadar(state),
+      mistakes: {
+        active: state.mistakes.filter((m) => m.status === 'active'),
+        defeated: state.mistakes.filter((m) => m.status === 'defeated'),
+      },
+    };
+  },
+
+  async unlockTheme(theme_id: string) {
+    const theme = CLIENT_THEMES.find((t) => t.id === theme_id);
+    if (!theme) throw new Error('Theme not found');
+    const state = loadState();
+    if (state.user.unlocked_themes.includes(theme_id)) {
+      state.user.active_theme = theme_id;
+      saveState(state);
+      return { user: state.user, alreadyUnlocked: true };
+    }
+    if (state.user.coins < theme.cost) {
+      throw new Error(`Need ${theme.cost} Coins to unlock ${theme.name}!`);
+    }
+    state.user.coins -= theme.cost;
+    state.user.unlocked_themes.push(theme_id);
+    state.user.active_theme = theme_id;
+    const badgeUnlocked = state.user.unlocked_themes.length >= 3 && awardBadge(state, 'theme-collector');
+    saveState(state);
+    return { user: state.user, badgeUnlocked };
+  },
+
+  async createReward(payload: { title: string; coin_cost: number; emoji: string }) {
+    const state = loadState();
+    const reward: CustomReward = {
+      id: state.nextIds.reward++,
+      title: payload.title.trim(),
+      coin_cost: Math.max(20, Math.round(payload.coin_cost || 300)),
+      emoji: payload.emoji || '🎁',
+      times_redeemed: 0,
+      created_at: new Date().toISOString(),
+    };
+    state.rewards.push(reward);
+    saveState(state);
+    return reward;
+  },
+
+  async redeemReward(id: number) {
+    const state = loadState();
+    const reward = state.rewards.find((r) => r.id === id);
+    if (!reward) throw new Error('Treat not found');
+    if (state.user.coins < reward.coin_cost) {
+      throw new Error(`Almost there! You need ${reward.coin_cost - state.user.coins} more Coins for this treat.`);
+    }
+    state.user.coins -= reward.coin_cost;
+    reward.times_redeemed += 1;
+    const badgeUnlocked = awardBadge(state, 'treat-yourself');
+    saveState(state);
+    return { reward, user: state.user, badgeUnlocked };
+  },
+
+  async deleteReward(id: number) {
+    const state = loadState();
+    state.rewards = state.rewards.filter((r) => r.id !== id);
+    saveState(state);
+    return { ok: true };
+  },
+};

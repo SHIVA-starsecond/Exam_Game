@@ -11,6 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { BootstrapData, GameMode, Language, Subject } from '../types';
+import { IS_BROWSER_STORAGE } from '../lib/api';
 import { PwaBanner } from '../components/PwaBanner';
 
 interface HomeViewProps {
@@ -310,7 +311,7 @@ export function HomeView({
           </span>
         </div>
         <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--mint)' }}>
-          SQLite Synced
+          {IS_BROWSER_STORAGE ? 'Saved on Device' : 'SQLite Synced'}
         </span>
       </div>
     </div>

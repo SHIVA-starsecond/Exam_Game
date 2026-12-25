@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Play, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, IS_BROWSER_STORAGE } from '../lib/api';
 import { sfx } from '../lib/sound';
 import type { BootstrapData, GameMode, Question, Subject, WeeklyTopic } from '../types';
 
@@ -254,6 +254,8 @@ export function TopicsView({
         <div className="text-[10px] leading-relaxed px-1" style={{ color: 'var(--text-muted)' }}>
           {data.meta.llmConfigured
             ? '🟢 Live LLM connected — fresh bilingual SSC/DSSSB/AHC questions enabled.'
+            : IS_BROWSER_STORAGE
+            ? '💡 Instant offline PYQ bank active! Add LLM_API_KEY in Vercel env vars anytime for infinite AI questions.'
             : '💡 Add LLM_API_KEY in .env for infinite AI questions; right now it gracefully pulls matching PYQs from your local SQLite bank!'}
         </div>
       </div>

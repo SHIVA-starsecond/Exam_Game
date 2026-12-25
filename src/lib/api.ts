@@ -9,6 +9,9 @@ import type {
   UserProfile,
   WeeklyTopic,
 } from '../types';
+import { localStore } from './localStore';
+
+export const IS_BROWSER_STORAGE = import.meta.env.VITE_STORAGE_MODE === 'browser';
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -22,7 +25,7 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export const api = {
+const serverApi = {
   bootstrap: () => request<BootstrapData>('/api/bootstrap'),
 
   updateUser: (patch: Partial<UserProfile>) =>
@@ -128,3 +131,5 @@ export const api = {
   deleteReward: (id: number) =>
     request<{ ok: boolean }>(`/api/rewards/${id}`, { method: 'DELETE' }),
 };
+
+export const api = IS_BROWSER_STORAGE ? localStore : serverApi;
