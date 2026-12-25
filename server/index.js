@@ -111,6 +111,24 @@ app.get('/api/bootstrap', (_req, res) => {
     }));
 
   const rewards = db.prepare('SELECT * FROM custom_rewards ORDER BY coin_cost ASC, id ASC').all();
+  const activityRows = db
+    .prepare(`
+      SELECT substr(date, 1, 10) as day,
+             SUM(total_questions) as questions,
+             COUNT(*) as sessions,
+             SUM(xp_earned) as xp
+      FROM sessions
+      GROUP BY substr(date, 1, 10)
+    `)
+    .all();
+  const dailyActivity = {};
+  for (const row of activityRows) {
+    dailyActivity[row.day] = {
+      questions: Number(row.questions || 0),
+      sessions: Number(row.sessions || 0),
+      xp: Number(row.xp || 0),
+    };
+  }
   const qCount = db.prepare('SELECT COUNT(*) as c FROM questions').get().c;
   const subjectCounts = db
     .prepare('SELECT subject, COUNT(*) as count FROM questions GROUP BY subject')
@@ -128,6 +146,7 @@ app.get('/api/bootstrap', (_req, res) => {
     radar: buildRadar(),
     sessions,
     rewards,
+    dailyActivity,
     meta: {
       totalQuestions: qCount,
       subjectCounts,

@@ -131,6 +131,12 @@ export interface CustomReward {
   created_at: string;
 }
 
+export interface DailyActivityEntry {
+  questions: number;
+  sessions: number;
+  xp: number;
+}
+
 export interface BootstrapData {
   user: UserProfile;
   rank: RankInfo;
@@ -143,6 +149,7 @@ export interface BootstrapData {
   radar: RadarData;
   sessions: SessionRecord[];
   rewards: CustomReward[];
+  dailyActivity: Record<string, DailyActivityEntry>;
   meta: {
     totalQuestions: number;
     subjectCounts: { subject: string; count: number }[];
@@ -175,4 +182,5 @@ export interface SessionCompleteResult {
   rank: RankInfo;
   radar: RadarData;
   mistakes: { active: Question[]; defeated: Question[] };
+  dailyActivity?: Record<string, DailyActivityEntry>;
 }

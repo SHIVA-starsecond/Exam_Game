@@ -36,8 +36,30 @@ interface PersistedState {
   topicStats: (RadarItem & { total_time_ms: number })[];
   sessions: SessionRecord[];
   rewards: CustomReward[];
+  dailyActivity?: Record<string, { questions: number; sessions: number; xp: number }>;
   seenIds?: string[];
   nextIds: { wt: number; session: number; reward: number };
+}
+
+function getLocalDateKey(dateInput: Date | string = new Date()): string {
+  const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(d.getTime())) return new Date().toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function backfillActivityFromSessions(sessions: SessionRecord[]): Record<string, { questions: number; sessions: number; xp: number }> {
+  const map: Record<string, { questions: number; sessions: number; xp: number }> = {};
+  for (const s of sessions) {
+    const key = getLocalDateKey(s.date);
+    if (!map[key]) map[key] = { questions: 0, sessions: 0, xp: 0 };
+    map[key].questions += s.total_questions || 0;
+    map[key].sessions += 1;
+    map[key].xp += s.xp_earned || 0;
+  }
+  return map;
 }
 
 function getIsoWeekLabel(date = new Date()): string {
@@ -142,6 +164,7 @@ function createInitialState(): PersistedState {
       { subject: 'Hindi', topic: 'Paryayvachi', attempts: 3, correct: 1, total_time_ms: 27000, accuracy: 33.3, avg_speed_sec: 9.0 },
     ],
     sessions: [],
+    dailyActivity: {},
     rewards: CLIENT_STARTER_REWARDS.map((r, idx) => ({
       id: idx + 1,
       title: r.title,
@@ -172,6 +195,10 @@ function loadState(): PersistedState {
         if (!Array.isArray(parsed.seenIds)) parsed.seenIds = [];
         if (typeof parsed.user.questions_per_round !== 'number') {
           parsed.user.questions_per_round = 10;
+        }
+        if (!parsed.dailyActivity || typeof parsed.dailyActivity !== 'object') {
+          parsed.dailyActivity = backfillActivityFromSessions(parsed.sessions || []);
+          added = true;
         }
         if (added) saveState(parsed);
         return parsed;
@@ -244,6 +271,7 @@ export const localStore = {
       radar: buildRadar(state),
       sessions: state.sessions.slice(0, 15),
       rewards: [...state.rewards].sort((a, b) => a.coin_cost - b.coin_cost || a.id - b.id),
+      dailyActivity: state.dailyActivity || {},
       meta: {
         totalQuestions: state.questions.filter((q) => q.source !== 'endless').length,
         subjectCounts: [...countsMap.entries()].map(([subject, count]) => ({ subject, count })),
@@ -561,8 +589,10 @@ export const localStore = {
     const totalTime = Math.max(1, Math.round(payload.time_taken_sec));
     const avgSpeedSec = totalQuestions > 0 ? Number((totalTime / totalQuestions).toFixed(1)) : 0;
 
-    const today = new Date().toISOString().slice(0, 10);
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const today = getLocalDateKey();
+    const yesterdayDate = new Date();
+    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+    const yesterday = getLocalDateKey(yesterdayDate);
     if (state.user.last_played_date !== today) {
       state.user.daily_streak =
         state.user.last_played_date === yesterday ? state.user.daily_streak + 1 : 1;
@@ -601,6 +631,13 @@ export const localStore = {
       negative_marking: payload.negative_marking,
     };
     state.sessions.unshift(sessionRecord);
+    if (!state.dailyActivity) state.dailyActivity = {};
+    if (!state.dailyActivity[today]) {
+      state.dailyActivity[today] = { questions: 0, sessions: 0, xp: 0 };
+    }
+    state.dailyActivity[today].questions += totalQuestions;
+    state.dailyActivity[today].sessions += 1;
+    state.dailyActivity[today].xp += xpEarned;
     saveState(state);
 
     return {
@@ -617,6 +654,7 @@ export const localStore = {
       user: state.user,
       rank: nextRank,
       radar: buildRadar(state),
+      dailyActivity: { ...state.dailyActivity },
       mistakes: {
         active: state.mistakes.filter((m) => m.status === 'active'),
         defeated: state.mistakes.filter((m) => m.status === 'defeated'),
