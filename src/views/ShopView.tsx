@@ -77,6 +77,8 @@ export function ShopView({ data, onRefresh, onToast }: ShopViewProps) {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-4 lg:gap-5 items-start">
+      <div className="space-y-4">
       {/* Power-up Refills */}
       <div className="surface-card p-4 space-y-3">
         <h2 className="font-display font-bold text-sm flex items-center gap-1.5">
@@ -120,12 +122,15 @@ export function ShopView({ data, onRefresh, onToast }: ShopViewProps) {
         </div>
       </div>
 
+      </div>
+
+      <div className="space-y-4">
       {/* Unlockable Cozy Themes */}
       <div className="space-y-2.5">
         <h2 className="font-display font-bold text-sm flex items-center gap-1.5 px-0.5">
           <Palette className="w-4 h-4" style={{ color: 'var(--accent)' }} /> Cozy UI Themes
         </h2>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           {themes.map((t) => {
             const unlocked = user.unlocked_themes.includes(t.id);
             const equipped = user.active_theme === t.id;
@@ -254,6 +259,8 @@ export function ShopView({ data, onRefresh, onToast }: ShopViewProps) {
             </span>
           ))}
         </div>
+      </div>
+      </div>
       </div>
     </div>
   );

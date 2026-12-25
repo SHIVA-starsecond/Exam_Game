@@ -66,7 +66,7 @@ export function SessionSummary({
       className="fixed inset-0 z-50 overflow-y-auto px-4 py-6"
       style={{ background: 'var(--bg)', backgroundImage: 'var(--bg-glow)' }}
     >
-      <div className="max-w-md mx-auto pb-8 space-y-4">
+      <div className="max-w-md md:max-w-2xl mx-auto pb-8 space-y-4">
         {/* Top bar */}
         <div className="flex items-center justify-between">
           <span

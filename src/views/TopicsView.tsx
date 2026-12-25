@@ -129,8 +129,10 @@ export function TopicsView({
         </p>
       </div>
 
+      {/* 2-column desktop split: Entry Form | Saved Weekly Sets */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-4 lg:gap-6 items-start">
       {/* Entry Card */}
-      <div className="surface-card p-4 space-y-3.5">
+      <div className="surface-card p-4 md:p-5 space-y-3.5 lg:sticky lg:top-20">
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           {ALL_SUBJECTS.map((s) => {
             const active = subject === s;
@@ -274,8 +276,8 @@ export function TopicsView({
             No weekly logs yet. Tag what you revised above!
           </div>
         ) : (
-          <div className="space-y-2.5">
-            {data.weeklyTopics.map((wt) => (
+        <div className="space-y-2.5">
+          {data.weeklyTopics.map((wt) => (
               <motion.div
                 key={wt.id}
                 initial={{ opacity: 0, y: 8 }}
@@ -332,6 +334,7 @@ export function TopicsView({
             ))}
           </div>
         )}
+      </div>
       </div>
     </div>
   );

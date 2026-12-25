@@ -154,7 +154,8 @@ export function RadarView({ data, onStartRevenge }: RadarViewProps) {
         </div>
       </div>
 
-      {/* 3 Radar Buckets */}
+      {/* 3 Radar Buckets (3 columns on desktop) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       {renderBucket(
         'Needs Love',
         '💗',
@@ -179,6 +180,7 @@ export function RadarView({ data, onStartRevenge }: RadarViewProps) {
         'rgba(52,211,153,0.16)',
         'Over 80% accuracy & snappy speed'
       )}
+      </div>
 
       {/* Recent Sessions */}
       {sessions.length > 0 && (
@@ -186,7 +188,7 @@ export function RadarView({ data, onStartRevenge }: RadarViewProps) {
           <h3 className="font-display font-bold text-sm flex items-center gap-1.5">
             <Clock className="w-4 h-4" style={{ color: 'var(--sky)' }} /> Recent Sprints
           </h3>
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {sessions.slice(0, 6).map((s) => (
               <div
                 key={s.id}

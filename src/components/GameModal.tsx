@@ -363,8 +363,8 @@ export function GameModal({
       }}
     >
       {/* Arena Header */}
-      <div className="safe-pt px-4 pb-3 border-b" style={{ borderColor: 'var(--border)' }}>
-        <div className="max-w-md mx-auto space-y-2.5">
+      <div className="safe-pt px-4 md:px-6 pb-3 border-b" style={{ borderColor: 'var(--border)' }}>
+        <div className="max-w-md md:max-w-2xl mx-auto space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -514,8 +514,8 @@ export function GameModal({
       </div>
 
       {/* Question Canvas */}
-      <div className="flex-1 overflow-y-auto px-4 py-4">
-        <div className="max-w-md mx-auto space-y-3.5">
+      <div className="flex-1 overflow-y-auto px-4 md:px-6 py-4 md:py-8">
+        <div className="max-w-md md:max-w-2xl mx-auto space-y-4">
           <AnimatePresence mode="wait">
             <motion.div
               key={`${currentQ.id}-${lang}`}
@@ -526,11 +526,11 @@ export function GameModal({
               className="space-y-3.5"
             >
               {/* Question card */}
-              <div className="surface-card p-5 space-y-2.5">
+              <div className="surface-card p-5 md:p-7 space-y-2.5">
                 <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                   Topic: {currentQ.topic}
                 </div>
-                <p className="text-[17px] leading-relaxed font-semibold">{questionText}</p>
+                <p className="text-[17px] md:text-xl leading-relaxed font-semibold">{questionText}</p>
               </div>
 
               {/* Hint bubble if unlocked */}
@@ -552,8 +552,8 @@ export function GameModal({
                 )}
               </AnimatePresence>
 
-              {/* Options A/B/C/D */}
-              <div className="space-y-2.5">
+              {/* Options A/B/C/D (stacked on mobile, 2x2 grid on desktop) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
                 {optionList.map((optText, i) => {
                   const isHidden = hiddenOptions.includes(i);
                   const isCorrect = i === currentQ.correct_option;
@@ -647,13 +647,13 @@ export function GameModal({
 
       {/* Bottom Power-ups & Action Bar */}
       <div
-        className="safe-pb pt-2.5 px-4 border-t"
+        className="safe-pb pt-2.5 px-4 md:px-6 border-t"
         style={{
           background: 'color-mix(in srgb, var(--surface) 92%, transparent)',
           borderColor: 'var(--border)',
         }}
       >
-        <div className="max-w-md mx-auto space-y-2.5">
+        <div className="max-w-md md:max-w-2xl mx-auto space-y-2.5">
           {!revealed ? (
             <div className="grid grid-cols-3 gap-2">
               <button

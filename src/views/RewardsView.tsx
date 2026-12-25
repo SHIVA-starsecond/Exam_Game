@@ -170,7 +170,7 @@ export function RewardsView({ data, onRefresh, onToast }: RewardsViewProps) {
       )}
 
       {/* Treat List */}
-      <div className="space-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
         {data.rewards.map((r) => {
           const canAfford = data.user.coins >= r.coin_cost;
           const pct = Math.min(100, Math.round((data.user.coins / r.coin_cost) * 100));
