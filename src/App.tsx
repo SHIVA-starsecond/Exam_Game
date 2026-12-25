@@ -1,0 +1,293 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Zap } from 'lucide-react';
+import { api } from './lib/api';
+import { setSoundEnabled, sfx } from './lib/sound';
+import { TopBar } from './components/TopBar';
+import { BottomNav, type TabId } from './components/BottomNav';
+import { Toast, type ToastMessage } from './components/Toast';
+import { GameModal } from './components/GameModal';
+import { HomeView } from './views/HomeView';
+import { TopicsView } from './views/TopicsView';
+import { RadarView } from './views/RadarView';
+import { RewardsView } from './views/RewardsView';
+import { ShopView } from './views/ShopView';
+import type {
+  BootstrapData,
+  GameMode,
+  Language,
+  PowerupType,
+  Question,
+  SessionCompleteResult,
+  Subject,
+} from './types';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+export default function App() {
+  const [data, setData] = useState<BootstrapData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<TabId>('home');
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const [activeGame, setActiveGame] = useState<{
+    id: number;
+    mode: GameMode;
+    questions: Question[];
+    subjects: Subject[];
+  } | null>(null);
+
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  const showToast = useCallback((text: string, tone: 'good' | 'warm' | 'info' = 'info') => {
+    const id = Date.now() + Math.random();
+    setToast({ id, text, tone });
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.id === id ? null : prev));
+    }, 2800);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const boot = await api.bootstrap();
+      setData(boot);
+      setError(null);
+      setSoundEnabled(boot.user.sound_enabled);
+      document.documentElement.setAttribute('data-theme', boot.user.active_theme);
+      document.documentElement.setAttribute('data-mode', boot.user.color_mode);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (!deferredPrompt) return;
+    await deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') {
+      showToast('ExamSprint added to your home screen! 🎉', 'good');
+      setDeferredPrompt(null);
+    }
+  };
+
+  const handleToggleSound = async () => {
+    if (!data) return;
+    const next = !data.user.sound_enabled;
+    setSoundEnabled(next);
+    if (next) sfx.tap();
+    setData({ ...data, user: { ...data.user, sound_enabled: next } });
+    await api.updateUser({ sound_enabled: next });
+  };
+
+  const handleToggleColorMode = async () => {
+    if (!data) return;
+    const next = data.user.color_mode === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-mode', next);
+    sfx.tap();
+    setData({ ...data, user: { ...data.user, color_mode: next } });
+    await api.updateUser({ color_mode: next });
+  };
+
+  const handleToggleNegativeMarking = async () => {
+    if (!data) return;
+    const next = !data.user.negative_marking;
+    sfx.tap();
+    setData({ ...data, user: { ...data.user, negative_marking: next } });
+    await api.updateUser({ negative_marking: next });
+    showToast(
+      next ? 'Exam Mode ON (+2 / -0.5) 🎯' : 'Fun Practice Mode ON — zero stress! ✨',
+      'info'
+    );
+  };
+
+  const handleToggleLanguage = async (lang: Language) => {
+    if (!data) return;
+    setData({ ...data, user: { ...data.user, language: lang } });
+    await api.updateUser({ language: lang });
+  };
+
+  const startGame = async (mode: GameMode, subjects: Subject[]) => {
+    try {
+      const limit = mode === 'boss' ? 5 : mode === 'rapid' ? 15 : 10;
+      const res = await api.fetchQuestions({ mode, subjects, limit });
+      if (mode === 'revenge' && res.questions.length === 0) {
+        showToast('Your Revenge List is empty! Play a round first 💪', 'info');
+        return;
+      }
+      sfx.tap();
+      setActiveGame({ id: Date.now(), mode, questions: res.questions, subjects });
+    } catch (err) {
+      showToast((err as Error).message, 'warm');
+    }
+  };
+
+  const handleStartCustomSession = (mode: GameMode, questions: Question[]) => {
+    setActiveGame({ id: Date.now(), mode, questions, subjects: [] });
+  };
+
+  const handleSessionComplete = (result: SessionCompleteResult) => {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            user: result.user,
+            rank: result.rank,
+            radar: result.radar,
+            mistakes: result.mistakes,
+            sessions: [result.session, ...prev.sessions].slice(0, 15),
+          }
+        : prev
+    );
+  };
+
+  const handlePowerupsChange = (next: Record<PowerupType, number>) => {
+    setData((prev) => (prev ? { ...prev, user: { ...prev.user, powerups: next } } : prev));
+  };
+
+  if (error) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center p-6 text-center">
+        <div className="surface-card p-6 max-w-sm space-y-3">
+          <div className="text-4xl">⚡</div>
+          <h1 className="font-display text-xl font-bold">Connecting to ExamSprint...</h1>
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            {error}. Make sure the API server is running (`npm start` or `npm run dev`).
+          </p>
+          <button type="button" onClick={refresh} className="w-full py-2.5 rounded-xl btn-arcade text-xs font-bold">
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-3">
+        <motion.div
+          animate={{ scale: [1, 1.12, 1] }}
+          transition={{ repeat: Infinity, duration: 1.2 }}
+          className="w-14 h-14 rounded-2xl flex items-center justify-center shadow-lg"
+          style={{ background: 'linear-gradient(135deg, var(--primary), var(--accent))' }}
+        >
+          <Zap className="w-8 h-8 text-white fill-amber-200" />
+        </motion.div>
+        <div className="font-display font-bold text-lg">ExamSprint</div>
+        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+          Loading your revision arena...
+        </div>
+      </div>
+    );
+  }
+
+  const affordableRewards = data.rewards.filter((r) => data.user.coins >= r.coin_cost).length;
+
+  return (
+    <div className="min-h-dvh flex flex-col">
+      <TopBar
+        user={data.user}
+        onToggleSound={handleToggleSound}
+        onToggleColorMode={handleToggleColorMode}
+        onOpenShop={() => {
+          sfx.tap();
+          setTab('shop');
+        }}
+      />
+
+      <main className="flex-1 w-full max-w-md mx-auto px-4 pt-4 pb-24">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.16 }}
+          >
+            {tab === 'home' && (
+              <HomeView
+                data={data}
+                canInstallPwa={Boolean(deferredPrompt)}
+                onInstallPwa={handleInstallPwa}
+                onStartGame={startGame}
+                onToggleNegativeMarking={handleToggleNegativeMarking}
+                onToggleLanguage={handleToggleLanguage}
+                onGoToTopics={() => setTab('topics')}
+              />
+            )}
+            {tab === 'topics' && (
+              <TopicsView
+                data={data}
+                onWeeklyTopicsChanged={refresh}
+                onStartCustomSession={handleStartCustomSession}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'radar' && (
+              <RadarView data={data} onStartRevenge={() => startGame('revenge', [])} />
+            )}
+            {tab === 'rewards' && (
+              <RewardsView data={data} onRefresh={refresh} onToast={showToast} />
+            )}
+            {tab === 'shop' && (
+              <ShopView data={data} onRefresh={refresh} onToast={showToast} />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+
+      <BottomNav
+        active={tab}
+        onChange={(nextTab) => {
+          sfx.tap();
+          setTab(nextTab);
+        }}
+        mistakeCount={data.mistakes.active.length}
+        affordableRewards={affordableRewards}
+      />
+
+      <Toast toast={toast} />
+
+      <AnimatePresence>
+        {activeGame && (
+          <GameModal
+            key={activeGame.id}
+            mode={activeGame.mode}
+            questions={activeGame.questions}
+            initialLanguage={data.user.language}
+            negativeMarking={data.user.negative_marking}
+            powerups={data.user.powerups}
+            onPowerupsChange={handlePowerupsChange}
+            onLanguageChange={handleToggleLanguage}
+            onToast={showToast}
+            onSessionComplete={handleSessionComplete}
+            onPlayAgain={() => {
+              const { mode, subjects } = activeGame;
+              setActiveGame(null);
+              window.setTimeout(() => startGame(mode, subjects), 80);
+            }}
+            onClose={() => {
+              setActiveGame(null);
+              refresh();
+            }}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
