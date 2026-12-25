@@ -39,6 +39,7 @@ export interface UserProfile {
   negative_marking: boolean;
   language: Language;
   sound_enabled: boolean;
+  questions_per_round?: number;
 }
 
 export interface RankInfo {

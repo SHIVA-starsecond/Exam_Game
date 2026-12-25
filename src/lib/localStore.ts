@@ -104,6 +104,7 @@ function createInitialState(): PersistedState {
       negative_marking: false,
       language: 'en',
       sound_enabled: true,
+      questions_per_round: 10,
     },
     questions: ALL_SEEDED_QUESTIONS.map((q) => ({ ...q })),
     seenIds: [],
@@ -152,6 +153,9 @@ function loadState(): PersistedState {
           }
         }
         if (!Array.isArray(parsed.seenIds)) parsed.seenIds = [];
+        if (typeof parsed.user.questions_per_round !== 'number') {
+          parsed.user.questions_per_round = 10;
+        }
         if (added) saveState(parsed);
         return parsed;
       }
@@ -272,7 +276,7 @@ export const localStore = {
 
   async fetchQuestions(params: { mode: GameMode; subjects?: string[]; topics?: string[]; limit?: number }) {
     const state = loadState();
-    const limit = Math.max(1, Math.min(25, params.limit || 10));
+    const limit = Math.max(1, Math.min(50, params.limit || 10));
 
     if (params.mode === 'revenge') {
       const active = state.mistakes.filter((m) => m.status === 'active');
@@ -344,7 +348,7 @@ export const localStore = {
   },
 
   async generateQuestions(payload: { subject: string; topics: string[]; count?: number; exam_tag?: string }) {
-    const count = Math.max(1, Math.min(15, payload.count || 10));
+    const count = Math.max(1, Math.min(50, payload.count || 10));
     try {
       const resp = await fetch('/api/generate', {
         method: 'POST',

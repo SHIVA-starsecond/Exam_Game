@@ -32,6 +32,7 @@ export function initSchema() {
       negative_marking INTEGER NOT NULL DEFAULT 0,
       language TEXT NOT NULL DEFAULT 'en',
       sound_enabled INTEGER NOT NULL DEFAULT 1,
+      questions_per_round INTEGER NOT NULL DEFAULT 10,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -121,6 +122,12 @@ export function initSchema() {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
   `);
+
+  // Safe migration for existing local SQLite files
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!userCols.includes('questions_per_round')) {
+    db.exec('ALTER TABLE users ADD COLUMN questions_per_round INTEGER NOT NULL DEFAULT 10;');
+  }
 }
 
 export function seedDatabase({ forceReset = false } = {}) {
@@ -316,6 +323,7 @@ export function formatUser(row) {
     negative_marking: Boolean(row.negative_marking),
     language: row.language,
     sound_enabled: Boolean(row.sound_enabled),
+    questions_per_round: row.questions_per_round || 10,
   };
 }
 

@@ -146,6 +146,9 @@ app.patch('/api/user', (req, res) => {
   if (typeof req.body.negative_marking === 'boolean') allowed.negative_marking = req.body.negative_marking ? 1 : 0;
   if (req.body.language === 'en' || req.body.language === 'hi') allowed.language = req.body.language;
   if (typeof req.body.sound_enabled === 'boolean') allowed.sound_enabled = req.body.sound_enabled ? 1 : 0;
+  if (typeof req.body.questions_per_round === 'number') {
+    allowed.questions_per_round = Math.max(5, Math.min(50, Math.round(req.body.questions_per_round)));
+  }
   if (req.body.color_mode === 'dark' || req.body.color_mode === 'light') allowed.color_mode = req.body.color_mode;
   if (typeof req.body.active_theme === 'string') {
     const unlocked = JSON.parse(userRow.unlocked_themes);
@@ -215,7 +218,7 @@ app.delete('/api/weekly-topics/:id', (req, res) => {
 // List questions (filterable by subject, topic, limit)
 app.get('/api/questions', (req, res) => {
   const mode = String(req.query.mode || 'chill');
-  const limit = Math.max(1, Math.min(25, Number(req.query.limit || 10)));
+  const limit = Math.max(1, Math.min(50, Number(req.query.limit || 10)));
   const subjectsParam = req.query.subjects ? String(req.query.subjects).split(',').map((s) => s.trim()).filter(Boolean) : [];
   const topicsParam = req.query.topics ? String(req.query.topics).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean) : [];
 
@@ -272,7 +275,7 @@ app.post('/api/questions/generate', async (req, res) => {
   const topics = Array.isArray(req.body.topics)
     ? req.body.topics.map(String).filter(Boolean)
     : ['Percentage'];
-  const count = Math.max(1, Math.min(10, Number(req.body.count || 5)));
+  const count = Math.max(1, Math.min(50, Number(req.body.count || 5)));
   const examTag = String(req.body.exam_tag || 'SSC CGL');
 
   const llmResult = await generateQuestionsWithLLM({ subject, topics, count, examTag });
