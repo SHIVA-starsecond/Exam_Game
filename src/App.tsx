@@ -193,9 +193,18 @@ export default function App() {
     await api.updateUser({ language: lang });
   };
 
+  const handleQuestionsPerRoundChange = async (nextCount: number) => {
+    if (!data) return;
+    const clamped = Math.max(5, Math.min(50, Math.round(nextCount)));
+    sfx.tap();
+    setData({ ...data, user: { ...data.user, questions_per_round: clamped } });
+    await api.updateUser({ questions_per_round: clamped });
+  };
+
   const startGame = async (mode: GameMode, subjects: Subject[], replaceHistory = false) => {
     try {
-      const limit = mode === 'boss' ? 5 : mode === 'rapid' ? 15 : 10;
+      const roundCount = data?.user.questions_per_round || 10;
+      const limit = mode === 'boss' ? 5 : mode === 'rapid' ? Math.max(roundCount, 15) : roundCount;
       const res = await api.fetchQuestions({ mode, subjects, limit });
       if (mode === 'revenge' && res.questions.length === 0) {
         showToast('Your Revenge List is empty! Play a round first 💪', 'info');
@@ -311,6 +320,7 @@ export default function App() {
                   onStartGame={startGame}
                   onToggleNegativeMarking={handleToggleNegativeMarking}
                   onToggleLanguage={handleToggleLanguage}
+                  onQuestionsPerRoundChange={handleQuestionsPerRoundChange}
                   onGoToTopics={() => navigateToTab('topics')}
                 />
               )}
@@ -319,6 +329,7 @@ export default function App() {
                   data={data}
                   onWeeklyTopicsChanged={refresh}
                   onStartCustomSession={handleStartCustomSession}
+                  onQuestionsPerRoundChange={handleQuestionsPerRoundChange}
                   onToast={showToast}
                 />
               )}

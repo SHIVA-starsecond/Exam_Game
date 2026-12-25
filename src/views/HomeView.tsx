@@ -5,6 +5,8 @@ import {
   Crown,
   Flame,
   Languages,
+  Minus,
+  Plus,
   ShieldCheck,
   Sparkles,
   Swords,
@@ -21,10 +23,12 @@ interface HomeViewProps {
   onStartGame: (mode: GameMode, subjects: Subject[]) => void;
   onToggleNegativeMarking: () => void;
   onToggleLanguage: (lang: Language) => void;
+  onQuestionsPerRoundChange: (count: number) => void;
   onGoToTopics: () => void;
 }
 
 const SUBJECTS: ('All' | Subject)[] = ['All', 'Maths', 'English', 'GK/GS', 'Reasoning', 'Hindi'];
+const ROUND_PRESETS = [5, 10, 15, 20, 30];
 
 export function HomeView({
   data,
@@ -33,10 +37,12 @@ export function HomeView({
   onStartGame,
   onToggleNegativeMarking,
   onToggleLanguage,
+  onQuestionsPerRoundChange,
   onGoToTopics,
 }: HomeViewProps) {
   const [selectedSubject, setSelectedSubject] = useState<'All' | Subject>('All');
   const { user, rank, mistakes, meta, weeklyTopics } = data;
+  const roundCount = user.questions_per_round || 10;
 
   const chosenSubjects: Subject[] = selectedSubject === 'All' ? [] : [selectedSubject];
   const currentWeekTopics = weeklyTopics
@@ -151,6 +157,61 @@ export function HomeView({
               {user.language === 'en' ? 'EN' : 'हि'}
             </span>
           </button>
+
+          {/* Questions per Round Control */}
+          <div className="col-span-2 lg:col-span-1 surface-card px-3 md:px-4 py-2.5 md:py-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="leading-tight">
+                <div className="text-[11px] md:text-sm font-bold">Questions per Round</div>
+                <div className="text-[10px] md:text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Adjust anytime (5 to 50)
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onQuestionsPerRoundChange(Math.max(5, roundCount - 5))}
+                  disabled={roundCount <= 5}
+                  aria-label="Decrease questions per round"
+                  className="w-8 h-8 rounded-xl surface-soft flex items-center justify-center active:scale-90 transition disabled:opacity-35"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span className="font-display font-bold text-base w-8 text-center" style={{ color: 'var(--primary)' }}>
+                  {roundCount}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onQuestionsPerRoundChange(Math.min(50, roundCount + 5))}
+                  disabled={roundCount >= 50}
+                  aria-label="Increase questions per round"
+                  className="w-8 h-8 rounded-xl surface-soft flex items-center justify-center active:scale-90 transition disabled:opacity-35"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex gap-1.5 flex-wrap">
+              {ROUND_PRESETS.map((n) => {
+                const active = roundCount === n;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => onQuestionsPerRoundChange(n)}
+                    className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition active:scale-95"
+                    style={{
+                      background: active ? 'var(--primary)' : 'transparent',
+                      borderColor: active ? 'var(--primary)' : 'var(--border)',
+                      color: active ? '#fff' : 'var(--text-muted)',
+                    }}
+                  >
+                    {n} Qs
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -272,7 +333,7 @@ export function HomeView({
             <div className="mt-3">
               <div className="font-display font-bold text-base md:text-xl leading-tight">Chill Revision</div>
               <p className="text-[11px] md:text-sm mt-1 leading-snug" style={{ color: 'var(--text-muted)' }}>
-                10 cozy questions with instant 2-line exam shortcuts
+                {roundCount} cozy questions with instant 2-line exam shortcuts
               </p>
             </div>
           </motion.button>

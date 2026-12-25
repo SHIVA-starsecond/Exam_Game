@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Play, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { Minus, Play, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import { api, IS_BROWSER_STORAGE } from '../lib/api';
 import { sfx } from '../lib/sound';
 import type { BootstrapData, GameMode, Question, Subject, WeeklyTopic } from '../types';
@@ -9,6 +9,7 @@ interface TopicsViewProps {
   data: BootstrapData;
   onWeeklyTopicsChanged: () => Promise<void>;
   onStartCustomSession: (mode: GameMode, questions: Question[]) => void;
+  onQuestionsPerRoundChange: (count: number) => void;
   onToast: (text: string, tone?: 'good' | 'warm' | 'info') => void;
 }
 
@@ -26,6 +27,7 @@ export function TopicsView({
   data,
   onWeeklyTopicsChanged,
   onStartCustomSession,
+  onQuestionsPerRoundChange,
   onToast,
 }: TopicsViewProps) {
   const [subject, setSubject] = useState<Subject>('Maths');
@@ -33,6 +35,7 @@ export function TopicsView({
   const [draftTopics, setDraftTopics] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const roundCount = data.user.questions_per_round || 10;
 
   const addTopic = (topic: string) => {
     const clean = topic.trim();
@@ -79,7 +82,7 @@ export function TopicsView({
       const res = await api.generateQuestions({
         subject: subj,
         topics: topics.length ? topics : SUBJECT_PRESETS[subj].slice(0, 3),
-        count: 10,
+        count: roundCount,
         exam_tag: 'SSC CGL',
       });
       if (res.source === 'seed_fallback' && res.message) {
@@ -101,7 +104,7 @@ export function TopicsView({
         mode: 'chill',
         subjects: [wt.subject],
         topics: wt.topics,
-        limit: 10,
+        limit: roundCount,
       });
       sfx.tap();
       onStartCustomSession('chill', res.questions);
@@ -230,6 +233,36 @@ export function TopicsView({
           </div>
         )}
 
+        {/* Question count picker */}
+        <div className="flex items-center justify-between gap-2 rounded-xl surface-soft px-3 py-2">
+          <span className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+            Questions in quiz
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onQuestionsPerRoundChange(Math.max(5, roundCount - 5))}
+              disabled={roundCount <= 5}
+              aria-label="Decrease quiz questions"
+              className="w-7 h-7 rounded-lg surface-card flex items-center justify-center active:scale-90 transition disabled:opacity-35"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <span className="font-display font-bold text-sm w-8 text-center" style={{ color: 'var(--primary)' }}>
+              {roundCount}
+            </span>
+            <button
+              type="button"
+              onClick={() => onQuestionsPerRoundChange(Math.min(50, roundCount + 5))}
+              disabled={roundCount >= 50}
+              aria-label="Increase quiz questions"
+              className="w-7 h-7 rounded-lg surface-card flex items-center justify-center active:scale-90 transition disabled:opacity-35"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
         {/* Action buttons */}
         <div className="grid grid-cols-2 gap-2.5 pt-1">
           <button
@@ -249,7 +282,7 @@ export function TopicsView({
             style={{ borderColor: 'var(--border)', color: 'var(--sky)' }}
           >
             <Wand2 className="w-4 h-4" />
-            {generating ? 'Building...' : 'Endless Topic Quiz'}
+            {generating ? 'Building...' : `Endless Quiz (${roundCount} Qs)`}
           </button>
         </div>
 
@@ -328,7 +361,7 @@ export function TopicsView({
                     color: 'var(--primary)',
                   }}
                 >
-                  <Play className="w-3.5 h-3.5 fill-current" /> Replay This Set
+                  <Play className="w-3.5 h-3.5 fill-current" /> Replay This Set ({roundCount} Qs)
                 </button>
               </motion.div>
             ))}
