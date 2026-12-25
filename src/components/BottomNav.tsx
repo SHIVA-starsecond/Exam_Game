@@ -104,19 +104,17 @@ export function DesktopSidebar({
     >
       <div className="space-y-6">
         {/* Brand */}
-        <div className="flex items-center gap-3 px-2">
+        <div className="flex items-center gap-2.5 px-2">
           <div
-            className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-lg"
-            style={{
-              background: 'linear-gradient(135deg, var(--primary), var(--accent))',
-            }}
+            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+            style={{ background: 'var(--primary)' }}
           >
-            <Zap className="w-5 h-5 text-white fill-amber-200" />
+            <Zap className="w-4 h-4 text-white fill-white" />
           </div>
           <div className="leading-tight min-w-0">
-            <div className="font-display font-bold text-lg tracking-tight">ExamSprint</div>
-            <div className="text-[11px] font-semibold truncate" style={{ color: 'var(--text-muted)' }}>
-              Fun Revision PWA
+            <div className="font-display font-bold text-base tracking-tight">ExamSprint</div>
+            <div className="text-[11px] font-medium truncate" style={{ color: 'var(--text-muted)' }}>
+              SSC · DSSSB · AHC
             </div>
           </div>
         </div>
@@ -146,17 +144,17 @@ export function DesktopSidebar({
                 {isActive && (
                   <motion.div
                     layoutId="desktopActiveTab"
-                    className="absolute inset-0 rounded-2xl border"
+                    className="absolute inset-0 rounded-xl border"
                     style={{
-                      background: 'var(--primary-soft)',
-                      borderColor: 'color-mix(in srgb, var(--primary) 35%, transparent)',
+                      background: 'var(--surface-2)',
+                      borderColor: 'var(--border-strong)',
                     }}
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                   />
                 )}
                 <div className="relative flex items-center gap-3">
-                  <Icon className="w-5 h-5" strokeWidth={isActive ? 2.5 : 2} />
-                  <span className={`text-sm ${isActive ? 'font-bold' : 'font-semibold'}`}>
+                  <Icon className="w-[18px] h-[18px]" strokeWidth={isActive ? 2.3 : 1.8} />
+                  <span className={`text-[13.5px] ${isActive ? 'font-semibold' : 'font-medium'}`}>
                     {item.desktopLabel}
                   </span>
                 </div>
@@ -189,17 +187,17 @@ export function DesktopSidebar({
             </div>
           </div>
         </div>
-        <div className="space-y-1">
-          <div className="flex justify-between text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+        <div className="space-y-1.5 tabular-nums">
+          <div className="flex justify-between text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
             <span>{rank.xp} XP</span>
             <span>{rank.nextRank ? `${rank.nextRankXp} XP` : 'MAX'}</span>
           </div>
-          <div className="h-2 rounded-full overflow-hidden bg-black/20">
+          <div className="h-1.5 rounded-full overflow-hidden bg-black/15">
             <div
               className="h-full rounded-full transition-all"
               style={{
                 width: `${rank.progress}%`,
-                background: 'linear-gradient(90deg, var(--primary), var(--accent))',
+                background: 'var(--primary)',
               }}
             />
           </div>

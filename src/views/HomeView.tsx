@@ -56,49 +56,45 @@ export function HomeView({
       {/* Hero Greeting & Rank XP Card + Controls (side-by-side on desktop) */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-4 items-stretch">
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="surface-card p-4 md:p-6 relative overflow-hidden flex flex-col justify-between"
-          style={{
-            background: 'linear-gradient(145deg, var(--primary-soft), var(--surface) 65%)',
-          }}
+          className="surface-card p-5 md:p-6 relative overflow-hidden flex flex-col justify-between"
         >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--primary)' }}>
-                Zero-Stress Revision
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                Welcome back
               </div>
-              <h1 className="font-display text-2xl md:text-3xl font-bold leading-tight mt-0.5">
-                Hey {user.name}! Ready for a 5-min win?
+              <h1 className="font-display text-2xl md:text-[28px] font-bold leading-tight">
+                {user.name}, ready for today’s set?
               </h1>
-              <p className="text-xs md:text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-                SSC · DSSSB · Allahabad HC · No Banking puzzles
+              <p className="text-xs md:text-sm" style={{ color: 'var(--text-muted)' }}>
+                Focused PYQ practice for SSC CGL, CHSL, Steno, DSSSB & Allahabad HC.
               </p>
             </div>
-            <div className="text-3xl md:text-4xl shrink-0" title={rank.title}>
+            <div
+              className="w-11 h-11 md:w-12 md:h-12 rounded-xl surface-soft flex items-center justify-center text-2xl shrink-0"
+              title={rank.title}
+            >
               {rank.icon}
             </div>
           </div>
 
           {/* Rank Progress Bar */}
-          <div className="mt-4 md:mt-5 space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-bold">
-              <span className="flex items-center gap-1">
-                <span>{rank.title}</span>
-              </span>
+          <div className="mt-5 pt-4 border-t space-y-2 tabular-nums" style={{ borderColor: 'var(--border)' }}>
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold">{rank.title}</span>
               <span style={{ color: 'var(--text-muted)' }}>
-                {rank.nextRank ? `${rank.xp} / ${rank.nextRankXp} XP → ${rank.nextRank}` : `${rank.xp} XP · MAX`}
+                {rank.nextRank ? `${rank.xp} / ${rank.nextRankXp} XP · Next: ${rank.nextRank}` : `${rank.xp} XP`}
               </span>
             </div>
-            <div className="h-2.5 rounded-full overflow-hidden surface-soft">
+            <div className="h-2 rounded-full overflow-hidden surface-soft">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${rank.progress}%` }}
-                transition={{ duration: 0.6 }}
+                transition={{ duration: 0.55 }}
                 className="h-full rounded-full"
-                style={{
-                  background: 'linear-gradient(90deg, var(--primary), var(--accent))',
-                }}
+                style={{ background: 'var(--primary)' }}
               />
             </div>
           </div>
@@ -260,80 +256,98 @@ export function HomeView({
       <div className="space-y-2.5 md:space-y-3">
         <h2 className="font-display font-bold text-sm md:text-base px-0.5">Choose Your Game Mode</h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
-          {/* Weekly Mini-Boss Hero Card */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-3.5">
+          {/* Weekly Mini-Boss */}
           <motion.button
             type="button"
-            whileTap={{ scale: 0.98 }}
+            whileTap={{ scale: 0.985 }}
             onClick={() => onStartGame('boss', [])}
-            className="w-full text-left rounded-3xl p-4 md:p-5 border relative overflow-hidden md:min-h-[156px] flex flex-col justify-between"
-            style={{
-              background: 'linear-gradient(135deg, rgba(245,158,11,0.22), rgba(236,72,153,0.18), var(--surface))',
-              borderColor: 'rgba(251,191,36,0.4)',
-            }}
+            className="surface-card surface-card-interactive p-5 text-left flex flex-col justify-between md:min-h-[152px]"
           >
-            <div className="flex items-center justify-between gap-3">
-              <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/25 text-amber-300">
-                  <Crown className="w-3 h-3" /> TREASURE CHEST: +150 COINS
-                </div>
-                <div className="font-display text-lg md:text-xl font-bold">Weekly Mini-Boss</div>
-                <p className="text-xs md:text-sm" style={{ color: 'var(--text-muted)' }}>
-                  5 tricky questions from your weak spots. Win 3+ to pop the chest!
-                </p>
-              </div>
-              <div className="text-4xl md:text-5xl shrink-0">🧰</div>
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className="w-10 h-10 rounded-xl flex items-center justify-center"
+                style={{ background: 'rgba(245,158,11,0.12)', color: 'var(--amber)' }}
+              >
+                <Crown className="w-5 h-5" />
+              </span>
+              <span
+                className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md tabular-nums"
+                style={{ background: 'rgba(245,158,11,0.12)', color: 'var(--amber)' }}
+              >
+                5 Qs · +150 Coins
+              </span>
+            </div>
+            <div className="mt-4">
+              <div className="font-display text-base md:text-lg font-bold">Weekly Mini-Boss</div>
+              <p className="text-xs md:text-[13px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                5 tricky questions from your weak spots. Win 3+ to unlock the bonus chest.
+              </p>
             </div>
           </motion.button>
 
           {/* Mistake Revenge Mode */}
           <motion.button
             type="button"
-            whileTap={{ scale: 0.98 }}
+            whileTap={{ scale: 0.985 }}
             onClick={() => onStartGame('revenge', [])}
-            className="w-full surface-card p-4 md:p-5 text-left flex items-center justify-between gap-3 md:min-h-[156px]"
-            style={{
-              background: 'linear-gradient(135deg, rgba(251,113,133,0.16), var(--surface) 70%)',
-            }}
+            className="surface-card surface-card-interactive p-5 text-left flex flex-col justify-between md:min-h-[152px]"
           >
-            <div className="flex items-center gap-3.5">
-              <span className="w-11 h-11 md:w-14 md:h-14 rounded-2xl flex items-center justify-center bg-rose-500/20 text-rose-400 shrink-0">
-                <Swords className="w-5 h-5 md:w-7 md:h-7" />
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className="w-10 h-10 rounded-xl flex items-center justify-center"
+                style={{ background: 'rgba(244,63,94,0.12)', color: 'var(--rose)' }}
+              >
+                <Swords className="w-5 h-5" />
               </span>
+              <span
+                className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md tabular-nums"
+                style={{
+                  background: mistakes.active.length > 0 ? 'rgba(244,63,94,0.12)' : 'var(--surface-2)',
+                  color: mistakes.active.length > 0 ? 'var(--rose)' : 'var(--text-muted)',
+                }}
+              >
+                {mistakes.active.length > 0 ? `${mistakes.active.length} waiting` : 'All clear'}
+              </span>
+            </div>
+            <div className="mt-4 flex items-end justify-between gap-2">
               <div>
-                <div className="font-display font-bold text-base md:text-xl leading-tight">Mistake Revenge</div>
-                <p className="text-[11px] md:text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
+                <div className="font-display text-base md:text-lg font-bold">Mistake Revenge</div>
+                <p className="text-xs md:text-[13px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                   {mistakes.active.length > 0
-                    ? `${mistakes.active.length} waiting · Beat each twice to defeat!`
-                    : 'All clear! Play a round to collect tough ones'}
+                    ? 'Answer each past slip right twice to permanently defeat it.'
+                    : 'Zero pending mistakes right now — play a round to collect tough ones.'}
                 </p>
               </div>
+              <ChevronRight className="w-4 h-4 shrink-0 mb-1" style={{ color: 'var(--text-muted)' }} />
             </div>
-            <ChevronRight className="w-5 h-5 shrink-0" style={{ color: 'var(--text-muted)' }} />
           </motion.button>
 
           {/* Chill Revision */}
           <motion.button
             type="button"
-            whileTap={{ scale: 0.97 }}
+            whileTap={{ scale: 0.985 }}
             onClick={() => onStartGame('chill', chosenSubjects)}
-            className="surface-card p-4 md:p-5 text-left flex flex-col justify-between min-h-[142px] md:min-h-[156px]"
-            style={{
-              background: 'linear-gradient(160deg, rgba(52,211,153,0.16), var(--surface) 65%)',
-            }}
+            className="surface-card surface-card-interactive p-5 text-left flex flex-col justify-between min-h-[140px] md:min-h-[152px]"
           >
-            <div className="flex items-center justify-between">
-              <span className="w-10 h-10 md:w-12 md:h-12 rounded-2xl flex items-center justify-center bg-emerald-500/20 text-emerald-400">
-                <Sparkles className="w-5 h-5 md:w-6 md:h-6" />
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className="w-10 h-10 rounded-xl flex items-center justify-center"
+                style={{ background: 'rgba(34,197,94,0.12)', color: 'var(--mint)' }}
+              >
+                <Sparkles className="w-5 h-5" />
               </span>
-              <span className="text-[10px] md:text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15" style={{ color: 'var(--mint)' }}>
-                No Timer
+              <span
+                className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md tabular-nums"
+                style={{ background: 'rgba(34,197,94,0.12)', color: 'var(--mint)' }}
+              >
+                Untimed · {roundCount} Qs
               </span>
             </div>
-            <div className="mt-3">
-              <div className="font-display font-bold text-base md:text-xl leading-tight">Chill Revision</div>
-              <p className="text-[11px] md:text-sm mt-1 leading-snug" style={{ color: 'var(--text-muted)' }}>
-                {roundCount} cozy questions with instant 2-line exam shortcuts
+            <div className="mt-4">
+              <div className="font-display font-bold text-base md:text-lg leading-tight">Chill Revision</div>
+              <p className="text-xs md:text-[13px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                Relaxed round of {roundCount} questions with instant 2-line exam shortcuts.
               </p>
             </div>
           </motion.button>
@@ -341,25 +355,28 @@ export function HomeView({
           {/* Arcade Rapid Fire */}
           <motion.button
             type="button"
-            whileTap={{ scale: 0.97 }}
+            whileTap={{ scale: 0.985 }}
             onClick={() => onStartGame('rapid', chosenSubjects)}
-            className="surface-card p-4 md:p-5 text-left flex flex-col justify-between min-h-[142px] md:min-h-[156px]"
-            style={{
-              background: 'linear-gradient(160deg, rgba(251,191,36,0.18), var(--surface) 65%)',
-            }}
+            className="surface-card surface-card-interactive p-5 text-left flex flex-col justify-between min-h-[140px] md:min-h-[152px]"
           >
-            <div className="flex items-center justify-between">
-              <span className="w-10 h-10 md:w-12 md:h-12 rounded-2xl flex items-center justify-center bg-amber-500/20 text-amber-400">
-                <Flame className="w-5 h-5 md:w-6 md:h-6 fill-current" />
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className="w-10 h-10 rounded-xl flex items-center justify-center"
+                style={{ background: 'rgba(56,189,248,0.12)', color: 'var(--sky)' }}
+              >
+                <Flame className="w-5 h-5" />
               </span>
-              <span className="text-[10px] md:text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15" style={{ color: 'var(--amber)' }}>
-                60s · 3x Combo
+              <span
+                className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md tabular-nums"
+                style={{ background: 'rgba(56,189,248,0.12)', color: 'var(--sky)' }}
+              >
+                60s · up to 3x
               </span>
             </div>
-            <div className="mt-3">
-              <div className="font-display font-bold text-base md:text-xl leading-tight">Arcade Rapid Fire</div>
-              <p className="text-[11px] md:text-sm mt-1 leading-snug" style={{ color: 'var(--text-muted)' }}>
-                Fast 60-second sprint with combo fire multipliers
+            <div className="mt-4">
+              <div className="font-display font-bold text-base md:text-lg leading-tight">Arcade Rapid Fire</div>
+              <p className="text-xs md:text-[13px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                Fast 60-second sprint with streak combo multipliers and Time Freeze.
               </p>
             </div>
           </motion.button>

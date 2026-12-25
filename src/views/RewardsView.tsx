@@ -93,27 +93,24 @@ export function RewardsView({ data, onRefresh, onToast }: RewardsViewProps) {
       </div>
 
       {/* Coin balance card */}
-      <div
-        className="surface-card p-4 flex items-center justify-between"
-        style={{
-          background: 'linear-gradient(135deg, rgba(251,191,36,0.18), rgba(52,211,153,0.14), var(--surface))',
-        }}
-      >
+      <div className="surface-card p-4 md:p-5 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-amber-400/20 flex items-center justify-center text-2xl">
-            🫙
+          <div
+            className="w-11 h-11 rounded-xl flex items-center justify-center"
+            style={{ background: 'rgba(245,158,11,0.12)', color: 'var(--amber)' }}
+          >
+            <Gift className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--amber)' }}>
+            <div className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
               Your Treat Balance
             </div>
-            <div className="font-display text-2xl font-bold flex items-center gap-1.5">
+            <div className="font-display text-2xl font-bold flex items-center gap-1.5 tabular-nums">
               <Coins className="w-5 h-5" style={{ color: 'var(--amber)' }} />
               {data.user.coins} Coins
             </div>
           </div>
         </div>
-        <Gift className="w-6 h-6 opacity-40" />
       </div>
 
       {/* Add Treat Form */}

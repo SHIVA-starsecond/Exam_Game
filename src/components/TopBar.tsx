@@ -21,16 +21,14 @@ export function TopBar({ user, onToggleSound, onToggleColorMode, onOpenShop }: T
         {/* Brand (shown on mobile; desktop shows it inside the left sidebar too with crisp title) */}
         <div className="flex items-center gap-2.5 min-w-0 md:hidden">
           <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-md"
-            style={{
-              background: 'linear-gradient(135deg, var(--primary), var(--accent))',
-            }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+            style={{ background: 'var(--primary)' }}
           >
-            <Zap className="w-5 h-5 text-white fill-amber-200" />
+            <Zap className="w-4 h-4 text-white fill-white" />
           </div>
           <div className="leading-tight truncate">
-            <div className="font-display font-bold text-base tracking-tight">ExamSprint</div>
-            <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            <div className="font-display font-bold text-sm tracking-tight">ExamSprint</div>
+            <div className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>
               {user.current_rank}
             </div>
           </div>
@@ -39,46 +37,46 @@ export function TopBar({ user, onToggleSound, onToggleColorMode, onOpenShop }: T
         {/* Desktop breadcrumb / motto */}
         <div className="hidden md:flex items-center gap-2.5 min-w-0">
           <span
-            className="px-2.5 py-1 rounded-full text-[11px] font-bold"
-            style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}
+            className="px-2 py-0.5 rounded-md text-[11px] font-semibold border"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text-muted)' }}
           >
             SSC · DSSSB · Allahabad HC
           </span>
-          <span className="text-xs font-medium truncate" style={{ color: 'var(--text-muted)' }}>
-            Bite-sized, joyful revision — zero Banking puzzles
+          <span className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>
+            Daily practice workspace
           </span>
         </div>
 
         {/* Pills + Quick Toggles */}
-        <div className="flex items-center gap-1.5 md:gap-2">
+        <div className="flex items-center gap-1.5 md:gap-2 tabular-nums">
           <div
-            className="flex items-center gap-1 px-2.5 md:px-3 py-1 md:py-1.5 rounded-full text-xs font-bold border"
+            className="flex items-center gap-1.5 px-2.5 py-1 md:py-1.5 rounded-lg text-xs font-semibold border"
             style={{
               background: 'var(--surface)',
               borderColor: 'var(--border)',
-              color: 'var(--amber)',
+              color: 'var(--text)',
             }}
             title="Daily study streak"
           >
-            <Flame className="w-3.5 h-3.5 fill-current" />
+            <Flame className="w-3.5 h-3.5" style={{ color: 'var(--amber)' }} />
             <span>{user.daily_streak}</span>
-            <span className="hidden md:inline font-medium opacity-80">day streak</span>
+            <span className="hidden md:inline font-normal" style={{ color: 'var(--text-muted)' }}>days</span>
           </div>
 
           <button
             type="button"
             onClick={onOpenShop}
-            className="flex items-center gap-1 px-2.5 md:px-3 py-1 md:py-1.5 rounded-full text-xs font-bold border active:scale-95 transition"
+            className="flex items-center gap-1.5 px-2.5 py-1 md:py-1.5 rounded-lg text-xs font-semibold border active:scale-95 transition"
             style={{
               background: 'var(--surface)',
               borderColor: 'var(--border)',
-              color: 'var(--mint)',
+              color: 'var(--text)',
             }}
             title="Open Theme & Power-Up Shop"
           >
-            <Coins className="w-3.5 h-3.5" />
+            <Coins className="w-3.5 h-3.5" style={{ color: 'var(--mint)' }} />
             <span>{user.coins}</span>
-            <span className="hidden md:inline font-medium opacity-80">coins</span>
+            <span className="hidden md:inline font-normal" style={{ color: 'var(--text-muted)' }}>coins</span>
           </button>
 
           <button

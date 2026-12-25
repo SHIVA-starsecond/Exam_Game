@@ -77,12 +77,7 @@ export function RadarView({ data, onStartRevenge }: RadarViewProps) {
       </div>
 
       {/* Mistake Revenge Callout */}
-      <div
-        className="surface-card p-4 space-y-3"
-        style={{
-          background: 'linear-gradient(135deg, rgba(251,113,133,0.16), var(--surface) 65%)',
-        }}
-      >
+      <div className="surface-card p-4 md:p-5 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Swords className="w-5 h-5" style={{ color: 'var(--rose)' }} />

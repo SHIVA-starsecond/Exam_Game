@@ -87,14 +87,9 @@ export function SessionSummary({
 
         {/* Hero Celebration Card */}
         <motion.div
-          initial={{ scale: 0.92, y: 16 }}
+          initial={{ scale: 0.94, y: 12 }}
           animate={{ scale: 1, y: 0 }}
-          className="surface-card p-5 text-center relative overflow-hidden"
-          style={{
-            background: rewards.bossChestWon
-              ? 'linear-gradient(155deg, rgba(251,191,36,0.22), var(--surface) 60%)'
-              : 'linear-gradient(155deg, var(--primary-soft), var(--surface) 65%)',
-          }}
+          className="surface-card p-5 md:p-6 text-center relative overflow-hidden"
         >
           <div className="text-5xl mb-2">
             {rewards.bossChestWon ? '🧰' : rewards.defeatedNow > 0 ? '⚔️' : session.accuracy >= 80 ? '🎉' : '💪'}
