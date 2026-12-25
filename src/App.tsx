@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Zap } from 'lucide-react';
 import { api } from './lib/api';
@@ -27,10 +27,22 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+const VALID_TABS: TabId[] = ['home', 'topics', 'radar', 'rewards', 'shop'];
+
+function readTabFromHash(): TabId {
+  const hash = window.location.hash.replace(/^#/, '').split('/')[0] as TabId;
+  return VALID_TABS.includes(hash) ? hash : 'home';
+}
+
+interface HistoryState {
+  tab: TabId;
+  game: boolean;
+}
+
 export default function App() {
   const [data, setData] = useState<BootstrapData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<TabId>('home');
+  const [tab, setTab] = useState<TabId>(() => readTabFromHash());
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const [activeGame, setActiveGame] = useState<{
@@ -39,6 +51,9 @@ export default function App() {
     questions: Question[];
     subjects: Subject[];
   } | null>(null);
+
+  const activeGameRef = useRef(activeGame);
+  activeGameRef.current = activeGame;
 
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
@@ -65,6 +80,62 @@ export default function App() {
 
   useEffect(() => {
     refresh();
+  }, [refresh]);
+
+  // Sync in-app tabs and GameModal with browser/phone Back button history
+  useEffect(() => {
+    const initialTab = readTabFromHash();
+    const currentState = window.history.state as HistoryState | null;
+    if (!currentState || !VALID_TABS.includes(currentState.tab)) {
+      window.history.replaceState({ tab: initialTab, game: false } satisfies HistoryState, '', `#${initialTab}`);
+    }
+
+    const onPopState = (event: PopStateEvent) => {
+      const state = event.state as HistoryState | null;
+      const targetTab = state?.tab && VALID_TABS.includes(state.tab) ? state.tab : readTabFromHash();
+
+      if (activeGameRef.current && !state?.game) {
+        setActiveGame(null);
+        refresh();
+      }
+      setTab(targetTab);
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [refresh]);
+
+  const navigateToTab = useCallback(
+    (nextTab: TabId) => {
+      if (nextTab === tab && !activeGameRef.current) return;
+      setTab(nextTab);
+      window.history.pushState({ tab: nextTab, game: false } satisfies HistoryState, '', `#${nextTab}`);
+    },
+    [tab]
+  );
+
+  const openGameWithHistory = useCallback(
+    (nextGame: { id: number; mode: GameMode; questions: Question[]; subjects: Subject[] }, replace = false) => {
+      setActiveGame(nextGame);
+      const state: HistoryState = { tab, game: true };
+      const url = `#game/${nextGame.mode}`;
+      if (replace) {
+        window.history.replaceState(state, '', url);
+      } else {
+        window.history.pushState(state, '', url);
+      }
+    },
+    [tab]
+  );
+
+  const closeGameWithHistory = useCallback(() => {
+    const currentState = window.history.state as HistoryState | null;
+    if (currentState?.game) {
+      window.history.back();
+    } else {
+      setActiveGame(null);
+      refresh();
+    }
   }, [refresh]);
 
   useEffect(() => {
@@ -122,7 +193,7 @@ export default function App() {
     await api.updateUser({ language: lang });
   };
 
-  const startGame = async (mode: GameMode, subjects: Subject[]) => {
+  const startGame = async (mode: GameMode, subjects: Subject[], replaceHistory = false) => {
     try {
       const limit = mode === 'boss' ? 5 : mode === 'rapid' ? 15 : 10;
       const res = await api.fetchQuestions({ mode, subjects, limit });
@@ -131,14 +202,14 @@ export default function App() {
         return;
       }
       sfx.tap();
-      setActiveGame({ id: Date.now(), mode, questions: res.questions, subjects });
+      openGameWithHistory({ id: Date.now(), mode, questions: res.questions, subjects }, replaceHistory);
     } catch (err) {
       showToast((err as Error).message, 'warm');
     }
   };
 
   const handleStartCustomSession = (mode: GameMode, questions: Question[]) => {
-    setActiveGame({ id: Date.now(), mode, questions, subjects: [] });
+    openGameWithHistory({ id: Date.now(), mode, questions, subjects: [] });
   };
 
   const handleSessionComplete = (result: SessionCompleteResult) => {
@@ -206,7 +277,7 @@ export default function App() {
         onToggleColorMode={handleToggleColorMode}
         onOpenShop={() => {
           sfx.tap();
-          setTab('shop');
+          navigateToTab('shop');
         }}
       />
 
@@ -227,7 +298,7 @@ export default function App() {
                 onStartGame={startGame}
                 onToggleNegativeMarking={handleToggleNegativeMarking}
                 onToggleLanguage={handleToggleLanguage}
-                onGoToTopics={() => setTab('topics')}
+                onGoToTopics={() => navigateToTab('topics')}
               />
             )}
             {tab === 'topics' && (
@@ -255,7 +326,7 @@ export default function App() {
         active={tab}
         onChange={(nextTab) => {
           sfx.tap();
-          setTab(nextTab);
+          navigateToTab(nextTab);
         }}
         mistakeCount={data.mistakes.active.length}
         affordableRewards={affordableRewards}
@@ -278,13 +349,9 @@ export default function App() {
             onSessionComplete={handleSessionComplete}
             onPlayAgain={() => {
               const { mode, subjects } = activeGame;
-              setActiveGame(null);
-              window.setTimeout(() => startGame(mode, subjects), 80);
+              window.setTimeout(() => startGame(mode, subjects, true), 40);
             }}
-            onClose={() => {
-              setActiveGame(null);
-              refresh();
-            }}
+            onClose={closeGameWithHistory}
           />
         )}
       </AnimatePresence>
