@@ -1,5 +1,6 @@
-import { BookOpen, Gift, Home, Radar, ShoppingBag } from 'lucide-react';
+import { BookOpen, Gift, Home, Radar, ShoppingBag, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
+import type { RankInfo } from '../types';
 
 export type TabId = 'home' | 'topics' | 'radar' | 'rewards' | 'shop';
 
@@ -10,18 +11,18 @@ interface BottomNavProps {
   affordableRewards: number;
 }
 
-const ITEMS: { id: TabId; label: string; icon: typeof Home }[] = [
-  { id: 'home', label: 'Play', icon: Home },
-  { id: 'topics', label: 'Topics', icon: BookOpen },
-  { id: 'radar', label: 'Radar', icon: Radar },
-  { id: 'rewards', label: 'Jar', icon: Gift },
-  { id: 'shop', label: 'Shop', icon: ShoppingBag },
+const ITEMS: { id: TabId; label: string; desktopLabel: string; icon: typeof Home }[] = [
+  { id: 'home', label: 'Play', desktopLabel: 'Play Arena', icon: Home },
+  { id: 'topics', label: 'Topics', desktopLabel: 'Weekly Topics', icon: BookOpen },
+  { id: 'radar', label: 'Radar', desktopLabel: 'Weak Radar', icon: Radar },
+  { id: 'rewards', label: 'Jar', desktopLabel: 'Reward Jar', icon: Gift },
+  { id: 'shop', label: 'Shop', desktopLabel: 'Shop & Profile', icon: ShoppingBag },
 ];
 
 export function BottomNav({ active, onChange, mistakeCount, affordableRewards }: BottomNavProps) {
   return (
     <nav
-      className="fixed bottom-0 inset-x-0 z-30 safe-pb pt-2 px-3 backdrop-blur-xl border-t"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 safe-pb pt-2 px-3 backdrop-blur-xl border-t"
       style={{
         background: 'color-mix(in srgb, var(--surface) 88%, transparent)',
         borderColor: 'var(--border)',
@@ -77,5 +78,133 @@ export function BottomNav({ active, onChange, mistakeCount, affordableRewards }:
         })}
       </div>
     </nav>
+  );
+}
+
+interface DesktopSidebarProps extends BottomNavProps {
+  rank: RankInfo;
+  userName: string;
+}
+
+export function DesktopSidebar({
+  active,
+  onChange,
+  mistakeCount,
+  affordableRewards,
+  rank,
+  userName,
+}: DesktopSidebarProps) {
+  return (
+    <aside
+      className="hidden md:flex flex-col w-60 lg:w-64 shrink-0 sticky top-0 h-dvh border-r px-4 py-5 justify-between backdrop-blur-xl"
+      style={{
+        background: 'color-mix(in srgb, var(--surface) 78%, transparent)',
+        borderColor: 'var(--border)',
+      }}
+    >
+      <div className="space-y-6">
+        {/* Brand */}
+        <div className="flex items-center gap-3 px-2">
+          <div
+            className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-lg"
+            style={{
+              background: 'linear-gradient(135deg, var(--primary), var(--accent))',
+            }}
+          >
+            <Zap className="w-5 h-5 text-white fill-amber-200" />
+          </div>
+          <div className="leading-tight min-w-0">
+            <div className="font-display font-bold text-lg tracking-tight">ExamSprint</div>
+            <div className="text-[11px] font-semibold truncate" style={{ color: 'var(--text-muted)' }}>
+              Fun Revision PWA
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation Links */}
+        <nav className="space-y-1.5">
+          {ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = active === item.id;
+            const badge =
+              item.id === 'radar' && mistakeCount > 0
+                ? mistakeCount
+                : item.id === 'rewards' && affordableRewards > 0
+                ? affordableRewards
+                : 0;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onChange(item.id)}
+                className="relative w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-2xl transition active:scale-[0.98]"
+                style={{
+                  color: isActive ? 'var(--primary)' : 'var(--text-muted)',
+                }}
+              >
+                {isActive && (
+                  <motion.div
+                    layoutId="desktopActiveTab"
+                    className="absolute inset-0 rounded-2xl border"
+                    style={{
+                      background: 'var(--primary-soft)',
+                      borderColor: 'color-mix(in srgb, var(--primary) 35%, transparent)',
+                    }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  />
+                )}
+                <div className="relative flex items-center gap-3">
+                  <Icon className="w-5 h-5" strokeWidth={isActive ? 2.5 : 2} />
+                  <span className={`text-sm ${isActive ? 'font-bold' : 'font-semibold'}`}>
+                    {item.desktopLabel}
+                  </span>
+                </div>
+                {badge > 0 && (
+                  <span
+                    className="relative min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center text-white"
+                    style={{
+                      background: item.id === 'radar' ? 'var(--rose)' : 'var(--mint)',
+                    }}
+                  >
+                    {badge > 9 ? '9+' : badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* Bottom Mini Profile & Rank Card */}
+      <div className="surface-soft rounded-2xl p-3.5 space-y-2.5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl surface-card flex items-center justify-center text-xl shrink-0">
+            {rank.icon}
+          </div>
+          <div className="min-w-0 leading-tight">
+            <div className="text-xs font-bold truncate">{userName}</div>
+            <div className="text-[10px] font-semibold truncate" style={{ color: 'var(--primary)' }}>
+              {rank.title}
+            </div>
+          </div>
+        </div>
+        <div className="space-y-1">
+          <div className="flex justify-between text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+            <span>{rank.xp} XP</span>
+            <span>{rank.nextRank ? `${rank.nextRankXp} XP` : 'MAX'}</span>
+          </div>
+          <div className="h-2 rounded-full overflow-hidden bg-black/20">
+            <div
+              className="h-full rounded-full transition-all"
+              style={{
+                width: `${rank.progress}%`,
+                background: 'linear-gradient(90deg, var(--primary), var(--accent))',
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    </aside>
   );
 }

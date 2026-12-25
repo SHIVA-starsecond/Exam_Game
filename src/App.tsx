@@ -4,7 +4,7 @@ import { Zap } from 'lucide-react';
 import { api } from './lib/api';
 import { setSoundEnabled, sfx } from './lib/sound';
 import { TopBar } from './components/TopBar';
-import { BottomNav, type TabId } from './components/BottomNav';
+import { BottomNav, DesktopSidebar, type TabId } from './components/BottomNav';
 import { Toast, type ToastMessage } from './components/Toast';
 import { GameModal } from './components/GameModal';
 import { HomeView } from './views/HomeView';
@@ -270,57 +270,71 @@ export default function App() {
   const affordableRewards = data.rewards.filter((r) => data.user.coins >= r.coin_cost).length;
 
   return (
-    <div className="min-h-dvh flex flex-col">
-      <TopBar
-        user={data.user}
-        onToggleSound={handleToggleSound}
-        onToggleColorMode={handleToggleColorMode}
-        onOpenShop={() => {
+    <div className="min-h-dvh flex">
+      <DesktopSidebar
+        active={tab}
+        onChange={(nextTab) => {
           sfx.tap();
-          navigateToTab('shop');
+          navigateToTab(nextTab);
         }}
+        mistakeCount={data.mistakes.active.length}
+        affordableRewards={affordableRewards}
+        rank={data.rank}
+        userName={data.user.name}
       />
 
-      <main className="flex-1 w-full max-w-md mx-auto px-4 pt-4 pb-24">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={tab}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.16 }}
-          >
-            {tab === 'home' && (
-              <HomeView
-                data={data}
-                canInstallPwa={Boolean(deferredPrompt)}
-                onInstallPwa={handleInstallPwa}
-                onStartGame={startGame}
-                onToggleNegativeMarking={handleToggleNegativeMarking}
-                onToggleLanguage={handleToggleLanguage}
-                onGoToTopics={() => navigateToTab('topics')}
-              />
-            )}
-            {tab === 'topics' && (
-              <TopicsView
-                data={data}
-                onWeeklyTopicsChanged={refresh}
-                onStartCustomSession={handleStartCustomSession}
-                onToast={showToast}
-              />
-            )}
-            {tab === 'radar' && (
-              <RadarView data={data} onStartRevenge={() => startGame('revenge', [])} />
-            )}
-            {tab === 'rewards' && (
-              <RewardsView data={data} onRefresh={refresh} onToast={showToast} />
-            )}
-            {tab === 'shop' && (
-              <ShopView data={data} onRefresh={refresh} onToast={showToast} />
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </main>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <TopBar
+          user={data.user}
+          onToggleSound={handleToggleSound}
+          onToggleColorMode={handleToggleColorMode}
+          onOpenShop={() => {
+            sfx.tap();
+            navigateToTab('shop');
+          }}
+        />
+
+        <main className="flex-1 w-full max-w-md md:max-w-5xl lg:max-w-6xl mx-auto px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-24 md:pb-10">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={tab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.16 }}
+            >
+              {tab === 'home' && (
+                <HomeView
+                  data={data}
+                  canInstallPwa={Boolean(deferredPrompt)}
+                  onInstallPwa={handleInstallPwa}
+                  onStartGame={startGame}
+                  onToggleNegativeMarking={handleToggleNegativeMarking}
+                  onToggleLanguage={handleToggleLanguage}
+                  onGoToTopics={() => navigateToTab('topics')}
+                />
+              )}
+              {tab === 'topics' && (
+                <TopicsView
+                  data={data}
+                  onWeeklyTopicsChanged={refresh}
+                  onStartCustomSession={handleStartCustomSession}
+                  onToast={showToast}
+                />
+              )}
+              {tab === 'radar' && (
+                <RadarView data={data} onStartRevenge={() => startGame('revenge', [])} />
+              )}
+              {tab === 'rewards' && (
+                <RewardsView data={data} onRefresh={refresh} onToast={showToast} />
+              )}
+              {tab === 'shop' && (
+                <ShopView data={data} onRefresh={refresh} onToast={showToast} />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
 
       <BottomNav
         active={tab}

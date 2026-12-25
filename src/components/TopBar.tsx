@@ -11,15 +11,15 @@ interface TopBarProps {
 export function TopBar({ user, onToggleSound, onToggleColorMode, onOpenShop }: TopBarProps) {
   return (
     <header
-      className="sticky top-0 z-30 safe-pt px-4 pb-2.5 backdrop-blur-xl border-b"
+      className="sticky top-0 z-30 safe-pt px-4 md:px-6 pb-2.5 md:py-3 backdrop-blur-xl border-b"
       style={{
         background: 'color-mix(in srgb, var(--bg) 82%, transparent)',
         borderColor: 'var(--border)',
       }}
     >
-      <div className="max-w-md mx-auto flex items-center justify-between gap-2">
-        {/* Brand */}
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="max-w-md md:max-w-none mx-auto flex items-center justify-between gap-2">
+        {/* Brand (shown on mobile; desktop shows it inside the left sidebar too with crisp title) */}
+        <div className="flex items-center gap-2.5 min-w-0 md:hidden">
           <div
             className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-md"
             style={{
@@ -36,10 +36,23 @@ export function TopBar({ user, onToggleSound, onToggleColorMode, onOpenShop }: T
           </div>
         </div>
 
+        {/* Desktop breadcrumb / motto */}
+        <div className="hidden md:flex items-center gap-2.5 min-w-0">
+          <span
+            className="px-2.5 py-1 rounded-full text-[11px] font-bold"
+            style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}
+          >
+            SSC · DSSSB · Allahabad HC
+          </span>
+          <span className="text-xs font-medium truncate" style={{ color: 'var(--text-muted)' }}>
+            Bite-sized, joyful revision — zero Banking puzzles
+          </span>
+        </div>
+
         {/* Pills + Quick Toggles */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 md:gap-2">
           <div
-            className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border"
+            className="flex items-center gap-1 px-2.5 md:px-3 py-1 md:py-1.5 rounded-full text-xs font-bold border"
             style={{
               background: 'var(--surface)',
               borderColor: 'var(--border)',
@@ -49,12 +62,13 @@ export function TopBar({ user, onToggleSound, onToggleColorMode, onOpenShop }: T
           >
             <Flame className="w-3.5 h-3.5 fill-current" />
             <span>{user.daily_streak}</span>
+            <span className="hidden md:inline font-medium opacity-80">day streak</span>
           </div>
 
           <button
             type="button"
             onClick={onOpenShop}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border active:scale-95 transition"
+            className="flex items-center gap-1 px-2.5 md:px-3 py-1 md:py-1.5 rounded-full text-xs font-bold border active:scale-95 transition"
             style={{
               background: 'var(--surface)',
               borderColor: 'var(--border)',
@@ -64,13 +78,14 @@ export function TopBar({ user, onToggleSound, onToggleColorMode, onOpenShop }: T
           >
             <Coins className="w-3.5 h-3.5" />
             <span>{user.coins}</span>
+            <span className="hidden md:inline font-medium opacity-80">coins</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleSound}
             aria-label={user.sound_enabled ? 'Mute sound effects' : 'Enable sound effects'}
-            className="w-8 h-8 rounded-full flex items-center justify-center border active:scale-95 transition"
+            className="w-8 h-8 md:w-9 md:h-9 rounded-full flex items-center justify-center border active:scale-95 transition"
             style={{
               background: 'var(--surface)',
               borderColor: 'var(--border)',
@@ -84,7 +99,7 @@ export function TopBar({ user, onToggleSound, onToggleColorMode, onOpenShop }: T
             type="button"
             onClick={onToggleColorMode}
             aria-label={user.color_mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="w-8 h-8 rounded-full flex items-center justify-center border active:scale-95 transition"
+            className="w-8 h-8 md:w-9 md:h-9 rounded-full flex items-center justify-center border active:scale-95 transition"
             style={{
               background: 'var(--surface)',
               borderColor: 'var(--border)',
