@@ -13,12 +13,14 @@
     "seed": "node server/seed-cli.js"
   },
   "dependencies": {
+    "better-auth": "^1.7.32",
     "canvas-confetti": "^1.9.4",
     "cors": "^2.8.5",
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
     "framer-motion": "^12.15.0",
     "lucide-react": "^0.511.0",
+    "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
