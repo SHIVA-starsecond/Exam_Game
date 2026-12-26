@@ -22,12 +22,16 @@ function formatReadable(key: string): string {
   return `${d} ${MONTH_NAMES[(m || 1) - 1]} ${y}`;
 }
 
-function getLevel(questions: number): 0 | 1 | 2 | 3 | 4 {
-  if (questions <= 0) return 0;
-  if (questions < 10) return 1;
-  if (questions < 20) return 2;
-  if (questions < 35) return 3;
+function getLevel(score: number): 0 | 1 | 2 | 3 | 4 {
+  if (score <= 0) return 0;
+  if (score < 10) return 1;
+  if (score < 20) return 2;
+  if (score < 35) return 3;
   return 4;
+}
+
+function getContributionScore(entry: DailyActivityEntry): number {
+  return (entry.questions || 0) + (entry.tasks || 0) * 5;
 }
 
 const DARK_COLORS = ['#22252b', '#0e4429', '#006d32', '#26a641', '#39d353'];
@@ -58,7 +62,7 @@ export function StudyHeatmap({ dailyActivity, dailyStreak, colorMode }: StudyHea
     return [...years].sort((a, b) => b - a);
   }, [currentYear, dailyActivity]);
 
-  const { weeks, monthLabels, totalQuestions, activeDays, bestStreak } = useMemo(() => {
+  const { weeks, monthLabels, totalQuestions, totalTasks, activeDays, bestStreak } = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -88,6 +92,7 @@ export function StudyHeatmap({ dailyActivity, dailyStreak, colorMode }: StudyHea
     let col = 0;
 
     let qTotal = 0;
+    let tTotal = 0;
     let daysCount = 0;
 
     while (cursor <= gridEnd) {
@@ -98,12 +103,14 @@ export function StudyHeatmap({ dailyActivity, dailyStreak, colorMode }: StudyHea
         const d = new Date(cursor);
         const key = toDateKey(d);
         const inRange = d >= rangeStart && d <= rangeEnd;
-        const entry = dailyActivity[key] || { questions: 0, sessions: 0, xp: 0 };
-        const level = inRange ? getLevel(entry.questions) : 0;
+        const entry = dailyActivity[key] || { questions: 0, sessions: 0, xp: 0, tasks: 0 };
+        const score = getContributionScore(entry);
+        const level = inRange ? getLevel(score) : 0;
 
         if (inRange) {
           qTotal += entry.questions;
-          if (entry.questions > 0) daysCount += 1;
+          tTotal += entry.tasks || 0;
+          if (score > 0) daysCount += 1;
           if (row === 0 || (d.getDate() === 1 && monthForCol === -1)) {
             monthForCol = d.getMonth();
           }
@@ -122,9 +129,9 @@ export function StudyHeatmap({ dailyActivity, dailyStreak, colorMode }: StudyHea
       col += 1;
     }
 
-    // Compute longest streak across all recorded activity
+    // Compute longest streak across all recorded activity (questions OR completed goals)
     const activeKeys = Object.entries(dailyActivity)
-      .filter(([, v]) => v.questions > 0)
+      .filter(([, v]) => getContributionScore(v) > 0)
       .map(([k]) => k)
       .sort();
     let maxRun = 0;
@@ -143,6 +150,7 @@ export function StudyHeatmap({ dailyActivity, dailyStreak, colorMode }: StudyHea
       weeks: builtWeeks,
       monthLabels: labels,
       totalQuestions: qTotal,
+      totalTasks: tTotal,
       activeDays: daysCount,
       bestStreak: Math.max(maxRun, dailyStreak),
     };
@@ -165,7 +173,8 @@ export function StudyHeatmap({ dailyActivity, dailyStreak, colorMode }: StudyHea
           <div className="flex items-center gap-2">
             <CalendarDays className="w-4 h-4" style={{ color: 'var(--mint)' }} />
             <h2 className="font-display font-bold text-sm md:text-base tabular-nums">
-              {totalQuestions.toLocaleString()} questions solved{' '}
+              {totalQuestions.toLocaleString()} questions
+              {totalTasks > 0 ? ` · ${totalTasks} task${totalTasks > 1 ? 's' : ''}` : ''}{' '}
               <span className="font-medium" style={{ color: 'var(--text-muted)' }}>
                 {selectedYear === 'last' ? 'in the last year' : `in ${selectedYear}`}
               </span>
@@ -269,7 +278,7 @@ export function StudyHeatmap({ dailyActivity, dailyStreak, colorMode }: StudyHea
                           onClick={() => cell.inRange && setSelectedDay(cell)}
                           title={
                             cell.inRange
-                              ? `${formatReadable(cell.key)}: ${cell.entry.questions} Qs, ${cell.entry.sessions} round(s)`
+                              ? `${formatReadable(cell.key)}: ${cell.entry.tasks || 0} task(s), ${cell.entry.questions} Qs`
                               : ''
                           }
                           className="w-[11px] h-[11px] rounded-[2px] transition-transform hover:scale-125 focus:outline-none"
@@ -305,12 +314,19 @@ export function StudyHeatmap({ dailyActivity, dailyStreak, colorMode }: StudyHea
               <span>
                 <strong style={{ color: 'var(--text)' }}>{formatReadable(selectedDay.key)}</strong>
                 {' · '}
-                {selectedDay.entry.questions > 0
-                  ? `${selectedDay.entry.questions} questions · ${selectedDay.entry.sessions} round${selectedDay.entry.sessions > 1 ? 's' : ''} · +${selectedDay.entry.xp} XP`
-                  : 'No practice logged'}
+                {getContributionScore(selectedDay.entry) > 0
+                  ? [
+                      selectedDay.entry.tasks ? `${selectedDay.entry.tasks} task${selectedDay.entry.tasks > 1 ? 's' : ''} done` : null,
+                      selectedDay.entry.questions ? `${selectedDay.entry.questions} Qs` : null,
+                      selectedDay.entry.sessions ? `${selectedDay.entry.sessions} round${selectedDay.entry.sessions > 1 ? 's' : ''}` : null,
+                      selectedDay.entry.xp ? `+${selectedDay.entry.xp} XP` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'No activity logged'}
               </span>
             ) : (
-              <span>Every practice round lights up today’s square greener. Hover or tap any box!</span>
+              <span>Completing daily goals & quizzes turns today’s square greener. Hover or tap any box!</span>
             )}
           </div>
           <div className="flex items-center gap-1 shrink-0">

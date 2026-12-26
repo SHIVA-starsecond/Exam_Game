@@ -130,6 +130,11 @@ const serverApi = {
 
   deleteReward: (id: number) =>
     request<{ ok: boolean }>(`/api/rewards/${id}`, { method: 'DELETE' }),
+
+  addGoal: localStore.addGoal,
+  toggleGoal: localStore.toggleGoal,
+  deleteGoal: localStore.deleteGoal,
+  carryOverGoals: localStore.carryOverGoals,
 };
 
 export const api = IS_BROWSER_STORAGE ? localStore : serverApi;

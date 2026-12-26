@@ -1,7 +1,9 @@
 import type {
   BootstrapData,
   CustomReward,
+  DailyGoal,
   GameMode,
+  GoalSubject,
   PowerupType,
   Question,
   RadarData,
@@ -47,6 +49,7 @@ export function replaceRawPersistedState(incoming: PersistedState) {
     ...incoming,
     questions: mergedQuestions,
     dailyActivity: incoming.dailyActivity || backfillActivityFromSessions(incoming.sessions || []),
+    goals: Array.isArray(incoming.goals) ? incoming.goals : [],
     seenIds: Array.isArray(incoming.seenIds) ? incoming.seenIds : [],
   };
   try {
@@ -64,7 +67,8 @@ interface PersistedState {
   topicStats: (RadarItem & { total_time_ms: number })[];
   sessions: SessionRecord[];
   rewards: CustomReward[];
-  dailyActivity?: Record<string, { questions: number; sessions: number; xp: number }>;
+  dailyActivity?: Record<string, { questions: number; sessions: number; xp: number; tasks?: number }>;
+  goals?: DailyGoal[];
   seenIds?: string[];
   nextIds: { wt: number; session: number; reward: number };
 }
@@ -193,6 +197,7 @@ function createInitialState(): PersistedState {
     ],
     sessions: [],
     dailyActivity: {},
+    goals: [],
     rewards: CLIENT_STARTER_REWARDS.map((r, idx) => ({
       id: idx + 1,
       title: r.title,
@@ -226,6 +231,10 @@ function loadState(): PersistedState {
         }
         if (!parsed.dailyActivity || typeof parsed.dailyActivity !== 'object') {
           parsed.dailyActivity = backfillActivityFromSessions(parsed.sessions || []);
+          added = true;
+        }
+        if (!Array.isArray(parsed.goals)) {
+          parsed.goals = [];
           added = true;
         }
         if (added) saveState(parsed);
@@ -307,6 +316,7 @@ export const localStore = {
       sessions: state.sessions.slice(0, 15),
       rewards: [...state.rewards].sort((a, b) => a.coin_cost - b.coin_cost || a.id - b.id),
       dailyActivity: state.dailyActivity || {},
+      goals: state.goals || [],
       meta: {
         totalQuestions: state.questions.filter((q) => q.source !== 'endless').length,
         subjectCounts: [...countsMap.entries()].map(([subject, count]) => ({ subject, count })),
@@ -751,5 +761,106 @@ export const localStore = {
     state.rewards = state.rewards.filter((r) => r.id !== id);
     saveState(state);
     return { ok: true };
+  },
+
+  async addGoal(payload: { title: string; subject: GoalSubject; date?: string }): Promise<DailyGoal> {
+    const state = loadState();
+    const title = payload.title.trim();
+    if (!title) throw new Error('Please enter a goal title.');
+    const goal: DailyGoal = {
+      id: `goal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      date: payload.date || getLocalDateKey(),
+      title,
+      subject: payload.subject || 'General',
+      completed: false,
+      created_at: new Date().toISOString(),
+    };
+    if (!state.goals) state.goals = [];
+    state.goals.push(goal);
+    saveState(state);
+    return goal;
+  },
+
+  async toggleGoal(id: string): Promise<{ goal: DailyGoal; user: UserProfile; rank: RankInfo; dailyActivity: Record<string, { questions: number; sessions: number; xp: number; tasks?: number }> }> {
+    const state = loadState();
+    if (!state.goals) state.goals = [];
+    const goal = state.goals.find((g) => g.id === id);
+    if (!goal) throw new Error('Goal not found');
+
+    if (!state.dailyActivity) state.dailyActivity = {};
+    if (!state.dailyActivity[goal.date]) {
+      state.dailyActivity[goal.date] = { questions: 0, sessions: 0, xp: 0, tasks: 0 };
+    }
+    const dayBucket = state.dailyActivity[goal.date];
+
+    goal.completed = !goal.completed;
+    if (goal.completed) {
+      goal.completed_at = new Date().toISOString();
+      dayBucket.tasks = (dayBucket.tasks || 0) + 1;
+      dayBucket.xp = (dayBucket.xp || 0) + 15;
+      state.user.coins += 10;
+      state.user.total_xp += 15;
+
+      // Completing a goal today keeps your daily study streak alive!
+      const today = getLocalDateKey();
+      if (goal.date === today && state.user.last_played_date !== today) {
+        const y = new Date();
+        y.setDate(y.getDate() - 1);
+        state.user.daily_streak =
+          state.user.last_played_date === getLocalDateKey(y) ? state.user.daily_streak + 1 : 1;
+        state.user.last_played_date = today;
+      }
+    } else {
+      goal.completed_at = undefined;
+      dayBucket.tasks = Math.max(0, (dayBucket.tasks || 0) - 1);
+      dayBucket.xp = Math.max(0, (dayBucket.xp || 0) - 15);
+      state.user.coins = Math.max(0, state.user.coins - 10);
+      state.user.total_xp = Math.max(0, state.user.total_xp - 15);
+    }
+
+    const rank = computeRank(state.user.total_xp);
+    state.user.current_rank = rank.name;
+    saveState(state);
+    return { goal: { ...goal }, user: state.user, rank, dailyActivity: { ...state.dailyActivity } };
+  },
+
+  async deleteGoal(id: string) {
+    const state = loadState();
+    if (!state.goals) state.goals = [];
+    const target = state.goals.find((g) => g.id === id);
+    if (target && target.completed && state.dailyActivity?.[target.date]) {
+      state.dailyActivity[target.date].tasks = Math.max(
+        0,
+        (state.dailyActivity[target.date].tasks || 0) - 1
+      );
+    }
+    state.goals = state.goals.filter((g) => g.id !== id);
+    saveState(state);
+    return { ok: true };
+  },
+
+  async carryOverGoals(fromDate: string, toDate: string): Promise<number> {
+    const state = loadState();
+    if (!state.goals) state.goals = [];
+    const unfinished = state.goals.filter((g) => g.date === fromDate && !g.completed);
+    let moved = 0;
+    for (const g of unfinished) {
+      const alreadyExists = state.goals.some(
+        (x) => x.date === toDate && x.title.toLowerCase() === g.title.toLowerCase()
+      );
+      if (!alreadyExists) {
+        state.goals.push({
+          id: `goal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          date: toDate,
+          title: g.title,
+          subject: g.subject,
+          completed: false,
+          created_at: new Date().toISOString(),
+        });
+        moved += 1;
+      }
+    }
+    saveState(state);
+    return moved;
   },
 };

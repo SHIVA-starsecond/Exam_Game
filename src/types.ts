@@ -1,4 +1,5 @@
 export type Subject = 'Maths' | 'English' | 'GK/GS' | 'Reasoning' | 'Hindi';
+export type GoalSubject = Subject | 'General';
 export type GameMode = 'chill' | 'rapid' | 'revenge' | 'boss';
 export type Language = 'en' | 'hi';
 export type ColorMode = 'dark' | 'light';
@@ -131,10 +132,21 @@ export interface CustomReward {
   created_at: string;
 }
 
+export interface DailyGoal {
+  id: string;
+  date: string; // Local YYYY-MM-DD
+  title: string;
+  subject: GoalSubject;
+  completed: boolean;
+  completed_at?: string;
+  created_at: string;
+}
+
 export interface DailyActivityEntry {
   questions: number;
   sessions: number;
   xp: number;
+  tasks?: number;
 }
 
 export interface BootstrapData {
@@ -150,6 +162,7 @@ export interface BootstrapData {
   sessions: SessionRecord[];
   rewards: CustomReward[];
   dailyActivity: Record<string, DailyActivityEntry>;
+  goals?: DailyGoal[];
   meta: {
     totalQuestions: number;
     subjectCounts: { subject: string; count: number }[];
