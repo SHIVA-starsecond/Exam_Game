@@ -14,11 +14,27 @@ interface TopicsViewProps {
 }
 
 const SUBJECT_PRESETS: Record<Subject, string[]> = {
-  Maths: ['Percentage', 'Profit & Loss', 'Time & Work', 'Ratio & Proportion', 'Simple Interest', 'Average'],
-  English: ['Idioms & Phrases', 'One-Word Substitution', 'Error Spotting', 'Synonyms', 'Active-Passive Voice'],
-  'GK/GS': ['Fundamental Rights', 'Modern History', 'Geography', 'General Science', 'Polity', 'Static GK'],
-  Reasoning: ['Number Series', 'Analogy', 'Coding-Decoding', 'Direction Sense', 'Odd One Out', 'Syllogism'],
-  Hindi: ['Sandhi', 'Samas', 'Muhavare', 'Vilom Shabd', 'Paryayvachi', 'Tatsam-Tadbhav'],
+  Maths: [
+    'Percentage', 'Profit & Loss', 'Discount', 'Time & Work', 'Ratio & Proportion',
+    'Simple Interest', 'Compound Interest', 'Time, Speed & Distance', 'Average',
+    'Algebra', 'Trigonometry', 'Geometry', 'Mensuration',
+  ],
+  English: [
+    'Idioms & Phrases', 'One-Word Substitution', 'Error Spotting', 'Synonyms',
+    'Antonyms', 'Active-Passive Voice', 'Direct-Indirect Speech', 'Prepositions', 'Spelling',
+  ],
+  'GK/GS': [
+    'Fundamental Rights', 'Polity', 'Modern History', 'Geography',
+    'General Science', 'Static GK',
+  ],
+  Reasoning: [
+    'Number Series', 'Analogy', 'Coding-Decoding', 'Direction Sense', 'Odd One Out',
+    'Clock', 'Calendar', 'Blood Relations', 'Syllogism',
+  ],
+  Hindi: [
+    'Sandhi', 'Samas', 'Muhavare', 'Vilom Shabd', 'Paryayvachi',
+    'Tatsam-Tadbhav', 'वाक्यांश के लिए एक शब्द',
+  ],
 };
 
 const ALL_SUBJECTS: Subject[] = ['Maths', 'English', 'GK/GS', 'Reasoning', 'Hindi'];

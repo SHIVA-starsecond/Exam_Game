@@ -530,7 +530,7 @@ export function GameModal({
                 <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                   Topic: {currentQ.topic}
                 </div>
-                <p className="text-[17px] md:text-xl leading-relaxed font-semibold">{questionText}</p>
+                <p className="text-[17px] md:text-xl leading-relaxed font-semibold whitespace-pre-line">{questionText}</p>
               </div>
 
               {/* Hint bubble if unlocked */}

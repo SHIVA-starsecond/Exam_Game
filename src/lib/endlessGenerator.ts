@@ -2,6 +2,18 @@ import type { Question, Subject } from '../types';
 import { generateGKQuestion } from './gkEngine';
 import { generateEnglishQuestion } from './englishEngine';
 import { generateHindiQuestion } from './hindiEngine';
+import {
+  genMathAlgebra,
+  genMathTrigonometry,
+  genMathGeometry,
+  genMathMensuration,
+  genMathCompoundInterest,
+  genMathDiscount,
+  genReasoningClock,
+  genReasoningCalendar,
+  genReasoningBloodRelations,
+  genReasoningSyllogism,
+} from './advancedTopicsEngine';
 
 /**
  * Infinite Procedural PYQ Generator for SSC CGL, CHSL, Steno,
@@ -335,11 +347,17 @@ const MATH_GENERATORS = [
   { topic: 'Percentage', fn: genMathPercentageConsumption },
   { topic: 'Percentage', fn: genMathSuccessivePct },
   { topic: 'Profit & Loss', fn: genMathProfitLoss },
+  { topic: 'Discount', fn: genMathDiscount },
   { topic: 'Time & Work', fn: genMathTimeWork },
   { topic: 'Ratio & Proportion', fn: genMathRatioMerge },
   { topic: 'Simple Interest', fn: genMathSimpleInterest },
+  { topic: 'Compound Interest', fn: genMathCompoundInterest },
   { topic: 'Time, Speed & Distance', fn: genMathSpeedDistance },
   { topic: 'Average', fn: genMathAverage },
+  { topic: 'Algebra', fn: genMathAlgebra },
+  { topic: 'Trigonometry', fn: genMathTrigonometry },
+  { topic: 'Geometry', fn: genMathGeometry },
+  { topic: 'Mensuration', fn: genMathMensuration },
 ];
 
 // =========================================================
@@ -572,6 +590,10 @@ const REASONING_GENERATORS = [
   { topic: 'Odd One Out', fn: genReasoningOddOneOut },
   { topic: 'Analogy', fn: genReasoningAnalogy },
   { topic: 'Number & Letter Series', fn: genReasoningLetterSeries },
+  { topic: 'Clock', fn: genReasoningClock },
+  { topic: 'Calendar', fn: genReasoningCalendar },
+  { topic: 'Blood Relations', fn: genReasoningBloodRelations },
+  { topic: 'Syllogism', fn: genReasoningSyllogism },
 ];
 
 export function generateProceduralQuestion(subject: 'Maths' | 'Reasoning', topics: string[] = []): Question {
