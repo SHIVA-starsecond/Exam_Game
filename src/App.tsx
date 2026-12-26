@@ -1,7 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Zap } from 'lucide-react';
-import { api } from './lib/api';
+import { api, IS_BROWSER_STORAGE } from './lib/api';
+import {
+  authClient,
+  fetchCloudProgress,
+  pushCloudProgress,
+  type CloudUser,
+} from './lib/authClient';
+import {
+  getRawPersistedState,
+  replaceRawPersistedState,
+  setOnStateSave,
+} from './lib/localStore';
+import { AuthModal } from './components/AuthModal';
 import { setSoundEnabled, sfx } from './lib/sound';
 import { TopBar } from './components/TopBar';
 import { BottomNav, DesktopSidebar, type TabId } from './components/BottomNav';
@@ -56,6 +68,12 @@ export default function App() {
   activeGameRef.current = activeGame;
 
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const cloudUserRef = useRef<CloudUser | null>(null);
+  cloudUserRef.current = cloudUser;
+  const syncTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((text: string, tone: 'good' | 'warm' | 'info' = 'info') => {
     const id = Date.now() + Math.random();
@@ -81,6 +99,107 @@ export default function App() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // Cloud auth session check & automatic background sync (browser/Vercel mode)
+  useEffect(() => {
+    if (!IS_BROWSER_STORAGE) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const sess = await authClient.getSession();
+        const u = sess?.data?.user;
+        if (!u || cancelled) return;
+        const cu: CloudUser = { id: u.id, name: u.name, email: u.email };
+        setCloudUser(cu);
+
+        const cloud = await fetchCloudProgress();
+        if (cloud.state && !cancelled) {
+          replaceRawPersistedState(cloud.state as Parameters<typeof replaceRawPersistedState>[0]);
+          await refresh();
+        }
+      } catch {
+        // stay seamlessly in offline/guest mode if DB is unreachable
+      }
+    })();
+
+    setOnStateSave((latestState) => {
+      if (!cloudUserRef.current) return;
+      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = window.setTimeout(async () => {
+        setSyncing(true);
+        try {
+          await pushCloudProgress(latestState);
+        } catch {
+          // silently retry on next save / manual Sync Now
+        } finally {
+          setSyncing(false);
+        }
+      }, 450);
+    });
+
+    return () => {
+      cancelled = true;
+      setOnStateSave(null);
+      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    };
+  }, [refresh]);
+
+  const handleAuthenticated = async (u: CloudUser, isNewAccount: boolean) => {
+    setCloudUser(u);
+    setSyncing(true);
+    try {
+      const cloud = await fetchCloudProgress();
+      if (cloud.state && !isNewAccount) {
+        replaceRawPersistedState(cloud.state as Parameters<typeof replaceRawPersistedState>[0]);
+        await refresh();
+        showToast(`Welcome back, ${u.name}! Cloud progress loaded.`, 'good');
+      } else {
+        // First signup (or empty cloud record): migrate current device progress to cloud!
+        const currentLocal = getRawPersistedState();
+        currentLocal.user.name = u.name || currentLocal.user.name;
+        replaceRawPersistedState(currentLocal);
+        await pushCloudProgress(currentLocal);
+        await refresh();
+        showToast(
+          isNewAccount
+            ? 'Account created! Your progress is now backed up to the cloud.'
+            : `Signed in as ${u.name}! Progress synced.`,
+          'good'
+        );
+      }
+    } catch (err) {
+      showToast((err as Error).message, 'warm');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleSyncNow = async () => {
+    if (!cloudUser) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setSyncing(true);
+    try {
+      await pushCloudProgress(getRawPersistedState());
+      showToast('Progress synced to cloud!', 'good');
+    } catch (err) {
+      showToast((err as Error).message, 'warm');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await authClient.signOut();
+    } catch {
+      // clear client state cleanly anyway
+    }
+    setCloudUser(null);
+    showToast('Signed out. You can still keep playing as Guest.', 'info');
+  };
 
   // Sync in-app tabs and GameModal with browser/phone Back button history
   useEffect(() => {
@@ -291,17 +410,22 @@ export default function App() {
         affordableRewards={affordableRewards}
         rank={data.rank}
         userName={data.user.name}
+        cloudEmail={cloudUser?.email ?? null}
+        onOpenAuth={() => setAuthModalOpen(true)}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
         <TopBar
           user={data.user}
+          cloudUser={cloudUser}
+          syncing={syncing}
           onToggleSound={handleToggleSound}
           onToggleColorMode={handleToggleColorMode}
           onOpenShop={() => {
             sfx.tap();
             navigateToTab('shop');
           }}
+          onOpenAuth={() => setAuthModalOpen(true)}
         />
 
         <main className="flex-1 w-full max-w-md md:max-w-5xl lg:max-w-6xl mx-auto px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-24 md:pb-10">
@@ -341,7 +465,16 @@ export default function App() {
                 <RewardsView data={data} onRefresh={refresh} onToast={showToast} />
               )}
               {tab === 'shop' && (
-                <ShopView data={data} onRefresh={refresh} onToast={showToast} />
+                <ShopView
+                  data={data}
+                  cloudUser={cloudUser}
+                  syncing={syncing}
+                  onOpenAuth={() => setAuthModalOpen(true)}
+                  onSyncNow={handleSyncNow}
+                  onSignOut={handleSignOut}
+                  onRefresh={refresh}
+                  onToast={showToast}
+                />
               )}
             </motion.div>
           </AnimatePresence>
@@ -359,6 +492,12 @@ export default function App() {
       />
 
       <Toast toast={toast} />
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={handleAuthenticated}
+      />
 
       <AnimatePresence>
         {activeGame && (

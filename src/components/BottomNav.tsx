@@ -84,6 +84,8 @@ export function BottomNav({ active, onChange, mistakeCount, affordableRewards }:
 interface DesktopSidebarProps extends BottomNavProps {
   rank: RankInfo;
   userName: string;
+  cloudEmail?: string | null;
+  onOpenAuth: () => void;
 }
 
 export function DesktopSidebar({
@@ -93,6 +95,8 @@ export function DesktopSidebar({
   affordableRewards,
   rank,
   userName,
+  cloudEmail,
+  onOpenAuth,
 }: DesktopSidebarProps) {
   return (
     <aside
@@ -174,16 +178,20 @@ export function DesktopSidebar({
         </nav>
       </div>
 
-      {/* Bottom Mini Profile & Rank Card */}
-      <div className="surface-soft rounded-2xl p-3.5 space-y-2.5">
+      {/* Bottom Mini Profile & Rank Card (click to sign in / manage sync) */}
+      <button
+        type="button"
+        onClick={onOpenAuth}
+        className="w-full text-left surface-soft rounded-2xl p-3.5 space-y-2.5 active:scale-[0.98] transition"
+      >
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl surface-card flex items-center justify-center text-xl shrink-0">
             {rank.icon}
           </div>
-          <div className="min-w-0 leading-tight">
+          <div className="min-w-0 leading-tight flex-1">
             <div className="text-xs font-bold truncate">{userName}</div>
-            <div className="text-[10px] font-semibold truncate" style={{ color: 'var(--primary)' }}>
-              {rank.title}
+            <div className="text-[10px] font-medium truncate" style={{ color: cloudEmail ? 'var(--mint)' : 'var(--text-muted)' }}>
+              {cloudEmail ? 'Cloud synced' : 'Sign in to sync'}
             </div>
           </div>
         </div>
@@ -202,7 +210,7 @@ export function DesktopSidebar({
             />
           </div>
         </div>
-      </div>
+      </button>
     </aside>
   );
 }

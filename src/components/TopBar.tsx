@@ -1,14 +1,26 @@
-import { Coins, Flame, Moon, Sun, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Cloud, Coins, Flame, Moon, Sun, Volume2, VolumeX, Zap } from 'lucide-react';
 import type { UserProfile } from '../types';
+import type { CloudUser } from '../lib/authClient';
 
 interface TopBarProps {
   user: UserProfile;
+  cloudUser: CloudUser | null;
+  syncing: boolean;
   onToggleSound: () => void;
   onToggleColorMode: () => void;
   onOpenShop: () => void;
+  onOpenAuth: () => void;
 }
 
-export function TopBar({ user, onToggleSound, onToggleColorMode, onOpenShop }: TopBarProps) {
+export function TopBar({
+  user,
+  cloudUser,
+  syncing,
+  onToggleSound,
+  onToggleColorMode,
+  onOpenShop,
+  onOpenAuth,
+}: TopBarProps) {
   return (
     <header
       className="sticky top-0 z-30 safe-pt px-4 md:px-6 pb-2.5 md:py-3 backdrop-blur-xl border-b"
@@ -77,6 +89,23 @@ export function TopBar({ user, onToggleSound, onToggleColorMode, onOpenShop }: T
             <Coins className="w-3.5 h-3.5" style={{ color: 'var(--mint)' }} />
             <span>{user.coins}</span>
             <span className="hidden md:inline font-normal" style={{ color: 'var(--text-muted)' }}>coins</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="flex items-center gap-1.5 px-2.5 py-1 md:py-1.5 rounded-lg text-xs font-semibold border active:scale-95 transition"
+            style={{
+              background: cloudUser ? 'var(--primary-soft)' : 'var(--surface)',
+              borderColor: cloudUser ? 'var(--primary)' : 'var(--border)',
+              color: cloudUser ? 'var(--primary)' : 'var(--text)',
+            }}
+            title={cloudUser ? `Signed in as ${cloudUser.email}` : 'Sign in to sync across devices'}
+          >
+            <Cloud className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">
+              {cloudUser ? (syncing ? 'Syncing' : 'Synced') : 'Sign in'}
+            </span>
           </button>
 
           <button

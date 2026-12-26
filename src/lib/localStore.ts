@@ -27,6 +27,34 @@ import { generateEndlessBatch } from './endlessGenerator';
 
 const ALL_SEEDED_QUESTIONS: Question[] = [...CLIENT_QUESTIONS, ...EXPANDED_PYQ_BANK];
 const STORAGE_KEY = 'examsprint_state_v1';
+let saveListener: ((state: PersistedState) => void) | null = null;
+
+export function setOnStateSave(listener: ((state: PersistedState) => void) | null) {
+  saveListener = listener;
+}
+
+export function getRawPersistedState(): PersistedState {
+  return loadState();
+}
+
+export function replaceRawPersistedState(incoming: PersistedState) {
+  const existingIds = new Set((incoming.questions || []).map((q) => q.id));
+  const mergedQuestions = [...(incoming.questions || [])];
+  for (const q of ALL_SEEDED_QUESTIONS) {
+    if (!existingIds.has(q.id)) mergedQuestions.push({ ...q });
+  }
+  const normalized: PersistedState = {
+    ...incoming,
+    questions: mergedQuestions,
+    dailyActivity: incoming.dailyActivity || backfillActivityFromSessions(incoming.sessions || []),
+    seenIds: Array.isArray(incoming.seenIds) ? incoming.seenIds : [],
+  };
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+  } catch {
+    // ignore quota errors
+  }
+}
 
 interface PersistedState {
   user: UserProfile;
@@ -217,6 +245,13 @@ function saveState(state: PersistedState) {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     // ignore quota errors
+  }
+  if (saveListener) {
+    try {
+      saveListener(state);
+    } catch {
+      // keep local UI snappy even if cloud sync hook fails
+    }
   }
 }
 

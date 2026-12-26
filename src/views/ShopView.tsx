@@ -1,16 +1,31 @@
 import { useState } from 'react';
-import { Check, Coins, Lock, Palette, Shield } from 'lucide-react';
+import { Check, Cloud, Coins, Lock, LogOut, Palette, RefreshCw, Shield } from 'lucide-react';
 import { api } from '../lib/api';
 import { sfx } from '../lib/sound';
 import type { BootstrapData, PowerupType } from '../types';
+import type { CloudUser } from '../lib/authClient';
 
 interface ShopViewProps {
   data: BootstrapData;
+  cloudUser: CloudUser | null;
+  syncing: boolean;
+  onOpenAuth: () => void;
+  onSyncNow: () => Promise<void>;
+  onSignOut: () => Promise<void>;
   onRefresh: () => Promise<void>;
   onToast: (text: string, tone?: 'good' | 'warm' | 'info') => void;
 }
 
-export function ShopView({ data, onRefresh, onToast }: ShopViewProps) {
+export function ShopView({
+  data,
+  cloudUser,
+  syncing,
+  onOpenAuth,
+  onSyncNow,
+  onSignOut,
+  onRefresh,
+  onToast,
+}: ShopViewProps) {
   const { user, themes, powerupCatalog, badges, ranks, rank } = data;
   const [nameDraft, setNameDraft] = useState(user.name);
   const [savingName, setSavingName] = useState(false);
@@ -79,6 +94,70 @@ export function ShopView({ data, onRefresh, onToast }: ShopViewProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-4 lg:gap-5 items-start">
       <div className="space-y-4">
+      {/* Cloud Account & Multi-Device Sync */}
+      <div className="surface-card p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display font-bold text-sm flex items-center gap-1.5">
+            <Cloud className="w-4 h-4" style={{ color: cloudUser ? 'var(--mint)' : 'var(--primary)' }} />
+            Account & Cloud Sync
+          </h2>
+          {cloudUser && (
+            <span
+              className="text-[10px] font-semibold px-2 py-0.5 rounded-md"
+              style={{ background: 'rgba(34,197,94,0.12)', color: 'var(--mint)' }}
+            >
+              {syncing ? 'Syncing…' : 'Synced'}
+            </span>
+          )}
+        </div>
+
+        {cloudUser ? (
+          <div className="space-y-2.5">
+            <div className="surface-soft rounded-xl px-3 py-2.5 text-xs">
+              <div className="font-semibold">{cloudUser.name}</div>
+              <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                {cloudUser.email}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={syncing}
+                onClick={onSyncNow}
+                className="py-2 rounded-xl surface-soft border text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                Sync Now
+              </button>
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="py-2 rounded-xl surface-soft border text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition"
+                style={{ borderColor: 'var(--border)', color: 'var(--rose)' }}
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sign Out
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              Create a free account or sign in to keep the same streak, Coins, heatmap, and Reward Jar across your phone and laptop.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="w-full py-2.5 rounded-xl btn-arcade text-xs font-semibold flex items-center justify-center gap-1.5"
+            >
+              <Cloud className="w-4 h-4" />
+              Sign In / Create Account
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* Power-up Refills */}
       <div className="surface-card p-4 space-y-3">
         <h2 className="font-display font-bold text-sm flex items-center gap-1.5">
