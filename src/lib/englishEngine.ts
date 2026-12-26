@@ -1,4 +1,5 @@
 import type { Question } from '../types';
+import { EXPANDED_ENG_FAMILIES } from './syllabusExpansionEngine';
 
 const EXAM_TAGS = ['SSC CGL', 'SSC CHSL', 'SSC Steno', 'AHC Group C', 'AHC Group D', 'DSSSB'];
 const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
@@ -328,13 +329,15 @@ const ENG_FAMILIES: Array<{ topic: string; fn: () => Question }> = [
   },
 ];
 
+const ALL_ENG_FAMILIES = [...ENG_FAMILIES, ...EXPANDED_ENG_FAMILIES];
+
 export function generateEnglishQuestion(topics: string[] = []): Question {
   if (topics.length > 0) {
     const lower = topics.map((t) => t.toLowerCase());
-    const matched = ENG_FAMILIES.filter((f) =>
+    const matched = ALL_ENG_FAMILIES.filter((f) =>
       lower.some((t) => f.topic.toLowerCase().includes(t) || t.includes(f.topic.toLowerCase()))
     );
     if (matched.length > 0) return pick(matched).fn();
   }
-  return pick(ENG_FAMILIES).fn();
+  return pick(ALL_ENG_FAMILIES).fn();
 }

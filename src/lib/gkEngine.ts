@@ -1,4 +1,5 @@
 import type { Question } from '../types';
+import { EXPANDED_GK_FAMILIES } from './syllabusExpansionEngine';
 
 const EXAM_TAGS = ['SSC CGL', 'SSC CHSL', 'SSC Steno', 'AHC Group C', 'AHC Group D', 'DSSSB'];
 const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
@@ -505,13 +506,15 @@ const GK_FAMILIES: Array<{ topic: string; fn: () => Question }> = [
   },
 ];
 
+const ALL_GK_FAMILIES = [...GK_FAMILIES, ...EXPANDED_GK_FAMILIES];
+
 export function generateGKQuestion(topics: string[] = []): Question {
   if (topics.length > 0) {
     const lower = topics.map((t) => t.toLowerCase());
-    const matched = GK_FAMILIES.filter((f) =>
+    const matched = ALL_GK_FAMILIES.filter((f) =>
       lower.some((t) => f.topic.toLowerCase().includes(t) || t.includes(f.topic.toLowerCase()))
     );
     if (matched.length > 0) return pick(matched).fn();
   }
-  return pick(GK_FAMILIES).fn();
+  return pick(ALL_GK_FAMILIES).fn();
 }

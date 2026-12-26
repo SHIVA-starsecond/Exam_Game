@@ -21,11 +21,13 @@ const SUBJECT_PRESETS: Record<Subject, string[]> = {
   ],
   English: [
     'Idioms & Phrases', 'One-Word Substitution', 'Error Spotting', 'Synonyms',
-    'Antonyms', 'Active-Passive Voice', 'Direct-Indirect Speech', 'Prepositions', 'Spelling',
+    'Antonyms', 'Active-Passive Voice', 'Direct-Indirect Speech', 'Prepositions',
+    'Spelling', 'Question Tags', 'Confusing Words',
   ],
   'GK/GS': [
-    'Fundamental Rights', 'Polity', 'Modern History', 'Geography',
-    'General Science', 'Static GK',
+    'Fundamental Rights', 'Polity', 'Modern History', 'Ancient & Medieval History',
+    'Geography', 'General Science', 'Economy', 'Books & Authors', 'Festivals',
+    'Static GK', 'UP GK',
   ],
   Reasoning: [
     'Number Series', 'Analogy', 'Coding-Decoding', 'Direction Sense', 'Odd One Out',
@@ -33,7 +35,8 @@ const SUBJECT_PRESETS: Record<Subject, string[]> = {
   ],
   Hindi: [
     'Sandhi', 'Samas', 'Muhavare', 'Vilom Shabd', 'Paryayvachi',
-    'Tatsam-Tadbhav', 'वाक्यांश के लिए एक शब्द',
+    'Tatsam-Tadbhav', 'वाक्यांश के लिए एक शब्द', 'उपसर्ग-प्रत्यय',
+    'कारक', 'अलंकार', 'प्रसिद्ध रचनाएँ', 'वर्तनी शुद्धि',
   ],
 };
 

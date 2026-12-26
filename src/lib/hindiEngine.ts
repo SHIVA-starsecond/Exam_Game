@@ -1,4 +1,5 @@
 import type { Question } from '../types';
+import { EXPANDED_HINDI_FAMILIES } from './syllabusExpansionEngine';
 
 const EXAM_TAGS = ['AHC Group C', 'AHC Group D', 'DSSSB'];
 const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
@@ -331,13 +332,15 @@ const HINDI_FAMILIES: Array<{ topic: string; fn: () => Question }> = [
   },
 ];
 
+const ALL_HINDI_FAMILIES = [...HINDI_FAMILIES, ...EXPANDED_HINDI_FAMILIES];
+
 export function generateHindiQuestion(topics: string[] = []): Question {
   if (topics.length > 0) {
     const lower = topics.map((t) => t.toLowerCase());
-    const matched = HINDI_FAMILIES.filter((f) =>
+    const matched = ALL_HINDI_FAMILIES.filter((f) =>
       lower.some((t) => f.topic.toLowerCase().includes(t) || t.includes(f.topic.toLowerCase()))
     );
     if (matched.length > 0) return pick(matched).fn();
   }
-  return pick(HINDI_FAMILIES).fn();
+  return pick(ALL_HINDI_FAMILIES).fn();
 }
