@@ -23,6 +23,7 @@ import {
   parseIndexText,
   uid,
 } from '../lib/roadmapScheduler';
+import { prepareIndexImages, type ColumnLayout } from '../lib/imagePreprocess';
 import type { BootstrapData, GoalSubject, RoadmapChapter, RoadmapTask, StudyRoadmap } from '../types';
 
 interface BookRoadmapSectionProps {
@@ -72,6 +73,7 @@ export function BookRoadmapSection({ data, onRefresh, onToast }: BookRoadmapSect
   const [startDate, setStartDate] = useState(todayKey);
 
   // OCR / Chapters state
+  const [columnLayout, setColumnLayout] = useState<ColumnLayout>('auto');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanStatus, setScanStatus] = useState('');
@@ -120,22 +122,30 @@ export function BookRoadmapSection({ data, onRefresh, onToast }: BookRoadmapSect
         // gracefully proceed to free in-browser Tesseract OCR
       }
 
-      // 2. Free in-browser Tesseract.js OCR fallback (zero API key needed!)
+      // 2. Contrast-boosted + column-split on-device Tesseract.js OCR (keeps English/Hindi faithful!)
       if (!extractedText) {
-        setScanStatus('Running on-device OCR (first run loads language model)...');
+        setScanStatus('Enhancing contrast & detecting columns...');
+        const { images, detectedColumns } = await prepareIndexImages(dataUrl, columnLayout);
         const tesseract = await import('tesseract.js');
         const lang = subject === 'Hindi' ? 'hin+eng' : 'eng';
-        const result = await tesseract.recognize(dataUrl, lang, {
-          logger: (m: { status?: string; progress?: number }) => {
-            if (typeof m.progress === 'number') {
-              setScanPct(Math.round(25 + m.progress * 70));
-            }
-            if (m.status) {
-              setScanStatus(m.status.replace(/_/g, ' '));
-            }
-          },
-        });
-        extractedText = result.data?.text || '';
+        const parts: string[] = [];
+
+        for (let i = 0; i < images.length; i++) {
+          const colLabel =
+            detectedColumns === 2 ? (i === 0 ? 'left column' : 'right column') : 'page';
+          setScanStatus(`Reading ${colLabel}...`);
+          const result = await tesseract.recognize(images[i], lang, {
+            logger: (m: { status?: string; progress?: number }) => {
+              if (typeof m.progress === 'number') {
+                const sliceBase = 25 + (i / images.length) * 70;
+                const sliceSpan = 70 / images.length;
+                setScanPct(Math.round(sliceBase + m.progress * sliceSpan));
+              }
+            },
+          });
+          parts.push(result.data?.text || '');
+        }
+        extractedText = parts.join('\n');
       }
 
       setPasteBox(extractedText);
@@ -461,6 +471,36 @@ export function BookRoadmapSection({ data, onRefresh, onToast }: BookRoadmapSect
               </button>
             </div>
 
+            {/* Column layout selector for textbook photos */}
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="font-medium" style={{ color: 'var(--text-muted)' }}>
+                Book index layout:
+              </span>
+              <div className="flex gap-1">
+                {(
+                  [
+                    { id: 'auto', label: 'Auto' },
+                    { id: 'single', label: '1-Column' },
+                    { id: 'double', label: '2-Column' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setColumnLayout(opt.id)}
+                    className="px-2 py-0.5 rounded-md font-semibold border transition"
+                    style={{
+                      background: columnLayout === opt.id ? 'var(--primary-soft)' : 'transparent',
+                      borderColor: columnLayout === opt.id ? 'var(--primary)' : 'var(--border)',
+                      color: columnLayout === opt.id ? 'var(--primary)' : 'var(--text-muted)',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Photo Upload Dropzone */}
             <input
               ref={fileInputRef}
@@ -484,7 +524,7 @@ export function BookRoadmapSection({ data, onRefresh, onToast }: BookRoadmapSect
                 <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                   {scanning
                     ? scanStatus || 'Reading chapters...'
-                    : 'Auto-extracts English & Hindi chapters (+ page weights) in-browser!'}
+                    : 'Auto-splits 2-column indexes & boosts contrast! Please review lines below before generating.'}
                 </div>
               </div>
             </button>

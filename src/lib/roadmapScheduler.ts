@@ -35,13 +35,71 @@ export function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+function toReadableTitle(text: string): string {
+  // Only convert ALL-CAPS English headings to crisp Title Case; leave Hindi Devanagari & mixed-case untouched
+  const letters = text.replace(/[^A-Za-z]/g, '');
+  if (letters.length >= 4 && letters === letters.toUpperCase()) {
+    const minor = new Set(['and', 'or', 'of', 'the', 'in', 'on', 'at', 'to', 'for', 'with', 'by', 'from']);
+    return text
+      .toLowerCase()
+      .split(' ')
+      .map((w, i) => (i > 0 && minor.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+      .join(' ');
+  }
+  return text;
+}
+
+function isLikelyGarbage(line: string): boolean {
+  const trimmed = line.trim();
+  if (trimmed.length < 4) return true;
+  // Count readable letters (English + Hindi Devanagari) vs junk symbols/digits
+  const alpha = (trimmed.match(/[A-Za-z\u0900-\u097F]/g) || []).length;
+  const digits = (trimmed.match(/\d/g) || []).length;
+  const junk = (trimmed.match(/[[\]{}|\\~^`_=+*<>]/g) || []).length;
+
+  if (alpha < 3) return true;
+  if (junk >= 2) return true;
+  if (digits > alpha * 0.85) return true;
+
+  const words = trimmed.split(/\s+/).filter(Boolean);
+
+  // Reject OCR digit-letter mashed tokens like "B60", "S770", "A91agriculture", "50ci0", "7175"
+  const mashedTokens = words.filter(
+    (w) => /[A-Za-z]/.test(w) && /\d/.test(w) && !/^\d+(st|nd|rd|th|s)$/i.test(w) && !/^(G20|G7|CO2|O2|B12|NH\d+)$/i.test(w)
+  );
+  if (mashedTokens.length >= 2) return true;
+  if (mashedTokens.length >= 1 && words.length <= 2) return true;
+
+  // Reject short 2-3 word random fragments with no real vowel-bearing word >= 4 chars (e.g. "Ts Sore SB")
+  const hasRealWord = words.some((w) => {
+    const clean = w.replace(/[^A-Za-z\u0900-\u097F]/g, '');
+    if (/[\u0900-\u097F]{2,}/.test(clean)) return true; // Hindi word
+    return clean.length >= 4 && /[aeiouy]/i.test(clean);
+  });
+  if (!hasRealWord) return true;
+
+  // Reject OCR soup like "Ts Sore SB Fd edged ater 6 od ub rd me oi" (many 1-2 char fragments)
+  if (words.length >= 3) {
+    const tinyWords = words.filter(
+      (w) => w.length <= 2 && !/^(of|in|to|on|at|by|or|is|vs|की|का|के|से|में|पर|और|एवं)$/i.test(w)
+    ).length;
+    if (tinyWords / words.length > 0.4) return true;
+    // Also reject lines ending with a trail of stray uppercase/short OCR fragments (e.g. "Ts Sore SB")
+    if (words.length <= 3 && tinyWords >= 1 && words.every((w) => w.length <= 4)) return true;
+  }
+
+  return false;
+}
+
 /**
- * Smartly parses messy OCR text (from English or Hindi book index photos)
- * into clean, structured chapters with optional page-count weights.
+ * Smartly parses OCR text (from English or Hindi book index photos)
+ * into clean, readable chapters with optional page-count weights.
+ * Splits accidentally merged multi-column bars (`|`) and drops OCR noise lines.
  */
 export function parseIndexText(rawText: string): RoadmapChapter[] {
+  // Split on newlines AND vertical column dividers (`|`, `||`, even when touching text like `|g`)
   const lines = rawText
-    .split(/\r?\n/)
+    .split(/\r?\n|\s*\|+\s*/)
     .map((l) => l.trim())
     .filter((l) => l.length >= 3);
 
@@ -57,10 +115,15 @@ export function parseIndexText(rawText: string): RoadmapChapter[] {
   for (const rawLine of lines) {
     if (ignorePatterns.some((re) => re.test(rawLine))) continue;
 
-    // Extract page range like "12-28", "12 - 28", "12–28" or trailing page number
+    // Reject severely corrupted raw segments (e.g. "[02 [] vanrmiongd") BEFORE stripping brackets
+    const rawJunk = (rawLine.match(/[[\]{}\\~^`_=+*<>]/g) || []).length;
+    if (rawJunk >= 2) continue;
+
+    // Extract page range like "12-28", "12–28", space-separated "150 151", or trailing page number
     let pages: number | undefined;
-    const rangeMatch = rawLine.match(/(\d{1,4})\s*[-–—to]+\s*(\d{1,4})\s*$/i);
-    const singlePageMatch = rawLine.match(/\.{2,}\s*(\d{1,4})\s*$|\s+(\d{1,4})\s*$/);
+    const rangeMatch = rawLine.match(/(\d{1,4})\s*[-–—]+\s*(\d{1,4})\s*\.?$/);
+    const pairMatch = rawLine.match(/\s+(\d{1,4})\s+(\d{1,4})\s*\.?$/);
+    const singlePageMatch = rawLine.match(/\.{2,}\s*\d{1,4}\s*\.?$|\s+\d{1,4}\s*\.?$/);
 
     let cleaned = rawLine;
     if (rangeMatch) {
@@ -70,19 +133,36 @@ export function parseIndexText(rawText: string): RoadmapChapter[] {
         pages = Math.max(1, p2 - p1 + 1);
       }
       cleaned = rawLine.slice(0, rangeMatch.index).trim();
+    } else if (pairMatch) {
+      const p1 = Number(pairMatch[1]);
+      const p2 = Number(pairMatch[2]);
+      if (p2 >= p1 && p2 - p1 <= 150) {
+        pages = Math.max(1, p2 - p1 + 1);
+      }
+      cleaned = rawLine.slice(0, pairMatch.index).trim();
     } else if (singlePageMatch) {
       cleaned = rawLine.slice(0, singlePageMatch.index).trim();
     }
 
-    // Strip leading numbering like "1.", "02)", "Ch 3:", "Unit IV -"
+    // Strip leading numbering & stray brackets/bars left by OCR
     cleaned = cleaned
+      .replace(/^[\s[\]|•*—–\-_=:]+/, '')
       .replace(/^(chapter|ch\.?|unit|module|lesson|अध्याय)\s*\d+[a-z]?[:.)\s-]*/i, '')
       .replace(/^\d{1,2}\s*[.):\-–—]\s*/, '')
+      .replace(/^\d{1,2}\s+(?=[A-Z\u0900-\u097F])/, '') // e.g. "4 INDIAN NATIONAL CONGRESS" or "6 GANDHIAN ERA"
+      .replace(/^[gG]\s+(?=[A-Z]{3,})/, '') // OCR misreading separator bullet as leading "g "
       .replace(/[._·•…]{2,}/g, ' ')
+      .replace(/[[\]|\\]+/g, ' ')
+      .replace(/\s+\d{4,}\s*$/g, '') // strip concatenated page numbers like "173175"
+      .replace(/[.,;:\-]+$/g, '')
       .replace(/\s+/g, ' ')
       .trim();
 
-    if (cleaned.length < 3 || cleaned.length > 90) continue;
+    if (cleaned.length < 3 || cleaned.length > 85) continue;
+    if (isLikelyGarbage(cleaned)) continue;
+
+    cleaned = toReadableTitle(cleaned);
+
     const key = cleaned.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -92,22 +172,6 @@ export function parseIndexText(rawText: string): RoadmapChapter[] {
       title: cleaned,
       pages,
     });
-  }
-
-  // Fallback page estimates from consecutive starting page numbers when single pages exist
-  if (parsed.length > 1 && parsed.every((c) => !c.pages)) {
-    const startPages: (number | null)[] = lines
-      .map((l) => {
-        const m = l.match(/(\d{1,4})\s*$/);
-        return m ? Number(m[1]) : null;
-      })
-      .filter((v): v is number => v !== null && v > 0 && v < 2000);
-    if (startPages.length === parsed.length) {
-      for (let i = 0; i < parsed.length - 1; i++) {
-        const diff = startPages[i + 1]! - startPages[i]!;
-        if (diff >= 1 && diff <= 120) parsed[i].pages = diff;
-      }
-    }
   }
 
   return parsed;
@@ -137,7 +201,6 @@ export function buildRoadmapSchedule({
   const dailyMinutes = Math.max(20, Math.round(hoursPerDay * 60));
   const endDate = addDaysKey(startDate, safeDays - 1);
 
-  // Reserve final day (and every ~7th day on plans >= 14 days) for Revision
   const revisionDayOffsets = new Set<number>();
   if (safeDays >= 7) {
     revisionDayOffsets.add(safeDays - 1);
@@ -156,7 +219,6 @@ export function buildRoadmapSchedule({
 
   const totalStudyMinutes = studyDayOffsets.length * dailyMinutes;
 
-  // Assign weights based on page count if present, else equal weight
   const hasAnyPages = chapters.some((c) => typeof c.pages === 'number' && c.pages > 0);
   const avgPages = hasAnyPages
     ? Math.max(
@@ -169,7 +231,6 @@ export function buildRoadmapSchedule({
   const weights = chapters.map((c) => (hasAnyPages ? c.pages || avgPages : 1));
   const totalWeight = weights.reduce((a, b) => a + b, 0) || 1;
 
-  // Build weighted slice queue (splits very large chapters into multi-day parts)
   interface Slice {
     chapterId: string;
     title: string;
@@ -189,7 +250,6 @@ export function buildRoadmapSchedule({
     }
   });
 
-  // Pack slices cleanly across study days
   const tasks: RoadmapTask[] = [];
   let sliceIdx = 0;
   for (let i = 0; i < studyDayOffsets.length; i++) {
@@ -204,7 +264,6 @@ export function buildRoadmapSchedule({
 
     while (sliceIdx < slices.length && (added < targetToday || (remainingDays === 1 && sliceIdx < slices.length))) {
       const sl = slices[sliceIdx];
-      // Prevent heavily overloading an earlier day if plenty of days remain
       if (added > 0 && remainingDays > 1 && usedMin + sl.minutes > dailyMinutes * 1.25) break;
       tasks.push({
         id: uid('rt'),
@@ -221,7 +280,6 @@ export function buildRoadmapSchedule({
     }
   }
 
-  // Insert milestone revision & final catch-up review days
   const sortedRev = [...revisionDayOffsets].sort((a, b) => a - b);
   sortedRev.forEach((offset, idx) => {
     const isFinal = idx === sortedRev.length - 1;
@@ -255,11 +313,6 @@ export function buildRoadmapSchedule({
   };
 }
 
-/**
- * Automatically adjusts missed/unfinished past tasks forward from `todayKey`!
- * - mode = 'keep_deadline': squeezes remaining tasks into [today ... endDate] (never misses target date!)
- * - mode = 'extend_deadline': keeps original daily pace and extends endDate cleanly!
- */
 export function rebalanceRoadmap(
   roadmap: StudyRoadmap,
   todayKey: string,
@@ -289,7 +342,6 @@ export function rebalanceRoadmap(
     availableDays = daysBetweenInclusive(todayKey, roadmap.endDate);
   }
 
-  // Keep study tasks before final revision task if present
   const studyPending = unfinishedTasks.filter((t) => t.kind === 'study');
   const revPending = unfinishedTasks.filter((t) => t.kind === 'revision');
   const ordered = [...studyPending, ...revPending];
