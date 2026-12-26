@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   BookOpen,
   CalendarClock,
   Check,
@@ -50,6 +52,17 @@ const SAMPLE_INDEXES: Partial<Record<GoalSubject, string>> = {
   Reasoning: `Number & Letter Series 1-16\nAnalogy & Classification 17-30\nCoding-Decoding 31-46\nDirection Sense 47-58\nBlood Relations 59-72\nSyllogism 73-88\nClock & Calendar 89-104\nNon-Verbal Mirror/Paper Folding 105-120`,
 };
 
+interface IndexPageItem {
+  id: string;
+  name: string;
+  dataUrl: string;
+  mimeType: string;
+  rawText: string;
+  chapterCount: number;
+  status: 'pending' | 'scanning' | 'done' | 'error';
+  error?: string;
+}
+
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -72,9 +85,9 @@ export function BookRoadmapSection({ data, onRefresh, onToast }: BookRoadmapSect
   const [totalDays, setTotalDays] = useState(30);
   const [startDate, setStartDate] = useState(todayKey);
 
-  // OCR / Chapters state
+  // OCR / Multi-page Chapters state
   const [columnLayout, setColumnLayout] = useState<ColumnLayout>('auto');
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [indexPages, setIndexPages] = useState<IndexPageItem[]>([]);
   const [scanning, setScanning] = useState(false);
   const [scanStatus, setScanStatus] = useState('');
   const [scanPct, setScanPct] = useState(0);
@@ -89,82 +102,219 @@ export function BookRoadmapSection({ data, onRefresh, onToast }: BookRoadmapSect
 
   const activeRoadmap: StudyRoadmap | undefined = roadmaps.find((r) => r.id === selectedId) || roadmaps[0];
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const syncFromPages = (pagesList: IndexPageItem[]) => {
+    const combinedText = pagesList
+      .filter((p) => p.status === 'done' && p.rawText.trim())
+      .map((p) => p.rawText.trim())
+      .join('\n');
+    setPasteBox(combinedText);
+    const parsed = parseIndexText(combinedText);
+    setChapters(parsed);
+    return parsed;
+  };
+
+  const scanPagesQueue = async (pagesToScan: IndexPageItem[], targetIds: Set<string>) => {
+    if (targetIds.size === 0) return;
 
     setScanning(true);
-    setScanPct(8);
-    setScanStatus('Preparing index photo...');
+    setScanPct(5);
+    setScanStatus('Preparing index photos...');
+
+    let working = pagesToScan.map((p) =>
+      targetIds.has(p.id) ? { ...p, status: 'pending' as const, error: undefined } : p
+    );
+    setIndexPages(working);
+
+    const queue = working.filter((p) => targetIds.has(p.id));
+    let worker: Awaited<ReturnType<typeof import('tesseract.js').createWorker>> | null = null;
+    let activePagePos = 0;
+    let activeSubSlice = 0;
+    let activeSubTotal = 1;
 
     try {
-      const dataUrl = await readFileAsDataUrl(file);
-      setImagePreview(dataUrl);
+      for (let qIdx = 0; qIdx < queue.length; qIdx++) {
+        const target = queue[qIdx];
+        const pageNum = working.findIndex((p) => p.id === target.id) + 1;
+        activePagePos = qIdx;
+        activeSubSlice = 0;
+        activeSubTotal = 1;
 
-      let extractedText = '';
+        const basePct = 5 + (qIdx / queue.length) * 92;
+        const pageSpanPct = 92 / queue.length;
 
-      // 1. Try optional Gemini Vision endpoint first (ultra-accurate on photographed textbooks!)
-      setScanStatus('Scanning book index...');
-      setScanPct(22);
-      try {
-        const resp = await fetch('/api/ocr-index', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ imageBase64: dataUrl, mimeType: file.type || 'image/jpeg' }),
-        });
-        if (resp.ok) {
-          const json = await resp.json();
-          if (json.source === 'gemini_vision' && json.text) {
-            extractedText = json.text;
-          }
-        }
-      } catch {
-        // gracefully proceed to free in-browser Tesseract OCR
-      }
+        working = working.map((p) => (p.id === target.id ? { ...p, status: 'scanning' as const } : p));
+        setIndexPages(working);
+        setScanPct(Math.round(basePct));
+        setScanStatus(`Scanning Page ${pageNum} of ${working.length}...`);
 
-      // 2. Contrast-boosted + column-split on-device Tesseract.js OCR (keeps English/Hindi faithful!)
-      if (!extractedText) {
-        setScanStatus('Enhancing contrast & detecting columns...');
-        const { images, detectedColumns } = await prepareIndexImages(dataUrl, columnLayout);
-        const tesseract = await import('tesseract.js');
-        const lang = subject === 'Hindi' ? 'hin+eng' : 'eng';
-        const parts: string[] = [];
+        try {
+          let extractedText = '';
 
-        for (let i = 0; i < images.length; i++) {
-          const colLabel =
-            detectedColumns === 2 ? (i === 0 ? 'left column' : 'right column') : 'page';
-          setScanStatus(`Reading ${colLabel}...`);
-          const result = await tesseract.recognize(images[i], lang, {
-            logger: (m: { status?: string; progress?: number }) => {
-              if (typeof m.progress === 'number') {
-                const sliceBase = 25 + (i / images.length) * 70;
-                const sliceSpan = 70 / images.length;
-                setScanPct(Math.round(sliceBase + m.progress * sliceSpan));
+          // 1. Try optional Gemini Vision endpoint first (ultra-accurate on photographed textbooks!)
+          try {
+            const resp = await fetch('/api/ocr-index', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ imageBase64: target.dataUrl, mimeType: target.mimeType }),
+            });
+            if (resp.ok) {
+              const json = await resp.json();
+              if (json.source === 'gemini_vision' && json.text) {
+                extractedText = json.text;
               }
-            },
-          });
-          parts.push(result.data?.text || '');
+            }
+          } catch {
+            // gracefully proceed to free in-browser Tesseract OCR
+          }
+
+          // 2. Contrast-boosted + column-split on-device Tesseract.js OCR (reuses 1 worker across ALL pages!)
+          if (!extractedText) {
+            setScanStatus(`Page ${pageNum}: enhancing contrast & detecting columns...`);
+            const { images, detectedColumns } = await prepareIndexImages(target.dataUrl, columnLayout);
+            activeSubTotal = images.length;
+
+            if (!worker) {
+              const tesseract = await import('tesseract.js');
+              const lang = subject === 'Hindi' ? 'hin+eng' : 'eng';
+              setScanStatus(`Loading OCR model (${subject === 'Hindi' ? 'Hindi + English' : 'English'})...`);
+              worker = await tesseract.createWorker(lang, undefined, {
+                logger: (m: { progress?: number }) => {
+                  if (typeof m.progress === 'number') {
+                    const pBase = 5 + (activePagePos / queue.length) * 92;
+                    const pSpan = 92 / queue.length;
+                    const subSpan = pSpan / Math.max(1, activeSubTotal);
+                    setScanPct(Math.min(98, Math.round(pBase + activeSubSlice * subSpan + m.progress * subSpan)));
+                  }
+                },
+              });
+            }
+
+            const parts: string[] = [];
+            for (let i = 0; i < images.length; i++) {
+              activeSubSlice = i;
+              const colLabel =
+                detectedColumns === 2 ? (i === 0 ? 'left column' : 'right column') : 'page';
+              setScanStatus(`Page ${pageNum}/${working.length} — reading ${colLabel}...`);
+              const result = await worker.recognize(images[i]);
+              parts.push(result.data?.text || '');
+            }
+            extractedText = parts.join('\n');
+          }
+
+          const pageParsed = parseIndexText(extractedText);
+          working = working.map((p) =>
+            p.id === target.id
+              ? {
+                  ...p,
+                  rawText: extractedText,
+                  chapterCount: pageParsed.length,
+                  status: 'done' as const,
+                  error: undefined,
+                }
+              : p
+          );
+          setIndexPages(working);
+          syncFromPages(working);
+          setScanPct(Math.round(basePct + pageSpanPct));
+        } catch (pageErr) {
+          working = working.map((p) =>
+            p.id === target.id
+              ? {
+                  ...p,
+                  status: 'error' as const,
+                  error: (pageErr as Error).message || 'Scan failed',
+                }
+              : p
+          );
+          setIndexPages(working);
         }
-        extractedText = parts.join('\n');
       }
 
-      setPasteBox(extractedText);
-      const parsed = parseIndexText(extractedText);
-      if (parsed.length > 0) {
-        setChapters(parsed);
+      const merged = syncFromPages(working);
+      const failedCount = working.filter((p) => targetIds.has(p.id) && p.status === 'error').length;
+      if (merged.length > 0) {
         sfx.coin();
-        onToast(`Extracted ${parsed.length} chapters! Review & edit below before building your plan.`, 'good');
+        onToast(
+          `Merged ${merged.length} chapters in sequence from ${working.filter((p) => p.status === 'done').length} index page(s)!${
+            failedCount > 0 ? ` (${failedCount} page failed — tap Re-scan)` : ''
+          }`,
+          'good'
+        );
       } else {
-        onToast('Could not read clear chapter lines — try pasting them manually below!', 'warm');
+        onToast('Could not read clear chapter lines — try 2-Column mode or paste them below!', 'warm');
       }
     } catch (err) {
       onToast((err as Error).message || 'Photo scan failed — please paste chapter names instead.', 'warm');
     } finally {
+      if (worker) {
+        try {
+          await worker.terminate();
+        } catch {
+          // ignore cleanup errors
+        }
+      }
       setScanning(false);
       setScanStatus('');
       setScanPct(0);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = Array.from(e.target.files || []);
+    if (fileList.length === 0) return;
+    if (fileInputRef.current) fileInputRef.current.value = '';
+
+    try {
+      const added: IndexPageItem[] = [];
+      for (const file of fileList) {
+        const dataUrl = await readFileAsDataUrl(file);
+        added.push({
+          id: uid('pg'),
+          name: file.name || `Page ${indexPages.length + added.length + 1}`,
+          dataUrl,
+          mimeType: file.type || 'image/jpeg',
+          rawText: '',
+          chapterCount: 0,
+          status: 'pending',
+        });
+      }
+      const nextPages = [...indexPages, ...added];
+      await scanPagesQueue(nextPages, new Set(added.map((p) => p.id)));
+    } catch (err) {
+      onToast((err as Error).message || 'Could not load selected image(s).', 'warm');
+    }
+  };
+
+  const handleMovePage = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= indexPages.length || scanning) return;
+    const next = [...indexPages];
+    const [moved] = next.splice(idx, 1);
+    next.splice(target, 0, moved);
+    setIndexPages(next);
+    syncFromPages(next);
+    sfx.tap();
+  };
+
+  const handleRemovePage = (id: string) => {
+    if (scanning) return;
+    const next = indexPages.filter((p) => p.id !== id);
+    setIndexPages(next);
+    syncFromPages(next);
+    sfx.tap();
+  };
+
+  const handleRescanAll = () => {
+    if (scanning || indexPages.length === 0) return;
+    void scanPagesQueue(indexPages, new Set(indexPages.map((p) => p.id)));
+  };
+
+  const handleClearPages = () => {
+    if (scanning) return;
+    setIndexPages([]);
+    setPasteBox('');
+    setChapters([]);
+    sfx.tap();
   };
 
   const handleParsePaste = () => {
@@ -220,7 +370,7 @@ export function BookRoadmapSection({ data, onRefresh, onToast }: BookRoadmapSect
       await onRefresh();
       setSelectedId(roadmap.id);
       setShowCreator(false);
-      setImagePreview(null);
+      setIndexPages([]);
       setPasteBox('');
       setChapters([]);
       onToast(`Created ${roadmap.tasks.length}-task roadmap for ${roadmap.totalDays} days!`, 'good');
@@ -344,7 +494,7 @@ export function BookRoadmapSection({ data, onRefresh, onToast }: BookRoadmapSect
               </div>
               <h2 className="font-display font-bold text-lg">Build Your Day-by-Day Roadmap</h2>
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Upload a photo of your book’s index (or paste chapters), pick daily hours & deadline — we’ll schedule every single day and auto-adjust if you miss a day!
+                Upload one or multiple index page photos (in order!), pick daily hours & deadline — we’ll merge every chapter in sequence and auto-adjust if you miss a day!
               </p>
             </div>
 
@@ -501,11 +651,12 @@ export function BookRoadmapSection({ data, onRefresh, onToast }: BookRoadmapSect
               </div>
             </div>
 
-            {/* Photo Upload Dropzone */}
+            {/* Photo Upload Dropzone (Supports Multiple Index Pages!) */}
             <input
               ref={fileInputRef}
               type="file"
               accept="image/*"
+              multiple
               onChange={handleImageUpload}
               className="hidden"
             />
@@ -519,12 +670,16 @@ export function BookRoadmapSection({ data, onRefresh, onToast }: BookRoadmapSect
               <Upload className="w-5 h-5 shrink-0" style={{ color: 'var(--primary)' }} />
               <div className="text-left">
                 <div className="text-xs font-bold">
-                  {scanning ? `Scanning index... ${scanPct}%` : 'Upload photo of book index page'}
+                  {scanning
+                    ? `Scanning pages... ${scanPct}%`
+                    : indexPages.length > 0
+                    ? `Add more index page photos (${indexPages.length} added)`
+                    : 'Upload 1 or multiple index page photos'}
                 </div>
                 <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                   {scanning
-                    ? scanStatus || 'Reading chapters...'
-                    : 'Auto-splits 2-column indexes & boosts contrast! Please review lines below before generating.'}
+                    ? scanStatus || 'Reading chapters in sequence...'
+                    : 'Select multiple pages at once or add them one by one — we keep Page 1 → 2 → 3 order!'}
                 </div>
               </div>
             </button>
@@ -538,13 +693,121 @@ export function BookRoadmapSection({ data, onRefresh, onToast }: BookRoadmapSect
               </div>
             )}
 
-            {imagePreview && (
-              <img
-                src={imagePreview}
-                alt="Uploaded book index preview"
-                className="w-full max-h-40 object-contain rounded-xl border surface-soft"
-                style={{ borderColor: 'var(--border)' }}
-              />
+            {/* Multi-page Queue & Sequence Reordering */}
+            {indexPages.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
+                    Index Page Sequence ({indexPages.length}) — use arrows to reorder
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={scanning}
+                      onClick={handleRescanAll}
+                      className="font-semibold flex items-center gap-1 disabled:opacity-40"
+                      style={{ color: 'var(--primary)' }}
+                    >
+                      <RefreshCw className={`w-3 h-3 ${scanning ? 'animate-spin' : ''}`} />
+                      Re-scan all
+                    </button>
+                    <button
+                      type="button"
+                      disabled={scanning}
+                      onClick={handleClearPages}
+                      className="font-medium opacity-70 hover:opacity-100 disabled:opacity-30"
+                      style={{ color: 'var(--rose)' }}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {indexPages.map((pg, idx) => (
+                    <div
+                      key={pg.id}
+                      className="rounded-xl border surface-soft overflow-hidden flex flex-col"
+                      style={{
+                        borderColor:
+                          pg.status === 'scanning'
+                            ? 'var(--primary)'
+                            : pg.status === 'error'
+                            ? 'rgba(244,63,94,0.5)'
+                            : 'var(--border)',
+                      }}
+                    >
+                      <div className="relative h-24 bg-black/10">
+                        <img
+                          src={pg.dataUrl}
+                          alt={`Index page ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                        <span
+                          className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold text-white"
+                          style={{ background: 'rgba(15,23,42,0.78)' }}
+                        >
+                          Page {idx + 1}
+                        </span>
+                        <span
+                          className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                          style={{
+                            background:
+                              pg.status === 'done'
+                                ? 'rgba(16,185,129,0.9)'
+                                : pg.status === 'error'
+                                ? 'rgba(244,63,94,0.9)'
+                                : 'rgba(15,23,42,0.78)',
+                            color: '#fff',
+                          }}
+                        >
+                          {pg.status === 'done'
+                            ? `${pg.chapterCount} ch`
+                            : pg.status === 'scanning'
+                            ? 'Scanning'
+                            : pg.status === 'error'
+                            ? 'Retry'
+                            : 'Queued'}
+                        </span>
+                      </div>
+                      <div className="px-1.5 py-1 flex items-center justify-between gap-1 text-[10px]">
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            disabled={scanning || idx === 0}
+                            onClick={() => handleMovePage(idx, -1)}
+                            className="p-1 rounded hover:bg-white/10 disabled:opacity-30"
+                            aria-label={`Move page ${idx + 1} earlier`}
+                            title="Move earlier"
+                          >
+                            <ArrowLeft className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={scanning || idx === indexPages.length - 1}
+                            onClick={() => handleMovePage(idx, 1)}
+                            className="p-1 rounded hover:bg-white/10 disabled:opacity-30"
+                            aria-label={`Move page ${idx + 1} later`}
+                            title="Move later"
+                          >
+                            <ArrowRight className="w-3 h-3" />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={scanning}
+                          onClick={() => handleRemovePage(pg.id)}
+                          className="p-1 rounded opacity-60 hover:opacity-100 disabled:opacity-30"
+                          aria-label={`Remove page ${idx + 1}`}
+                          title="Remove page"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
 
             {/* Paste Box */}

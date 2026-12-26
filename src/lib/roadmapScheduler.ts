@@ -105,6 +105,7 @@ export function parseIndexText(rawText: string): RoadmapChapter[] {
 
   const ignorePatterns = [
     /^(contents|table of contents|index|syllabus|chapter|unit|page|pages|sr\.?\s*no|s\.?\s*no|विषय[\s-]*सूची|अनुक्रमणिका|अध्याय|पृष्ठ|क्र\.?\s*सं)\b[:.\s-]*$/i,
+    /^[-=*]{2,}\s*(page|p\.?|पृष्ठ)\s*\d*[-=*.\s]*$/i,
     /^\d+$/,
     /^[\W_]+$/,
   ];
@@ -296,7 +297,11 @@ export function buildRoadmapSchedule({
     });
   });
 
-  tasks.sort((a, b) => a.date.localeCompare(b.date) || (a.kind === 'revision' ? 1 : -1));
+  tasks.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      (a.kind === b.kind ? 0 : a.kind === 'revision' ? 1 : -1)
+  );
 
   return {
     id: uid('rm'),
@@ -321,7 +326,11 @@ export function rebalanceRoadmap(
   const completedTasks = roadmap.tasks.filter((t) => t.completed);
   const unfinishedTasks = roadmap.tasks
     .filter((t) => !t.completed)
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.kind === 'revision' ? 1 : -1));
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        (a.kind === b.kind ? 0 : a.kind === 'revision' ? 1 : -1)
+    );
 
   const movedCount = unfinishedTasks.filter((t) => t.date < todayKey).length;
   if (unfinishedTasks.length === 0) {
@@ -365,7 +374,9 @@ export function rebalanceRoadmap(
   }
 
   const merged = [...completedTasks, ...redistributed].sort(
-    (a, b) => a.date.localeCompare(b.date) || (a.kind === 'revision' ? 1 : -1)
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      (a.kind === b.kind ? 0 : a.kind === 'revision' ? 1 : -1)
   );
 
   return {

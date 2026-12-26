@@ -1,4 +1,4 @@
-const CACHE_NAME = 'examsprint-v16';
+const CACHE_NAME = 'examsprint-v17';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
