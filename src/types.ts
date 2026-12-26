@@ -142,6 +142,37 @@ export interface DailyGoal {
   created_at: string;
 }
 
+export interface RoadmapChapter {
+  id: string;
+  title: string;
+  pages?: number; // Estimated page span from index (used for smart weighting)
+}
+
+export interface RoadmapTask {
+  id: string;
+  date: string; // Local YYYY-MM-DD
+  title: string;
+  chapterId: string;
+  minutes: number;
+  kind: 'study' | 'revision';
+  completed: boolean;
+  completed_at?: string;
+}
+
+export interface StudyRoadmap {
+  id: string;
+  subject: GoalSubject;
+  bookTitle: string;
+  hoursPerDay: number;
+  totalDays: number;
+  startDate: string; // YYYY-MM-DD
+  endDate: string;   // YYYY-MM-DD
+  chapters: RoadmapChapter[];
+  tasks: RoadmapTask[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DailyActivityEntry {
   questions: number;
   sessions: number;
@@ -163,6 +194,7 @@ export interface BootstrapData {
   rewards: CustomReward[];
   dailyActivity: Record<string, DailyActivityEntry>;
   goals?: DailyGoal[];
+  roadmaps?: StudyRoadmap[];
   meta: {
     totalQuestions: number;
     subjectCounts: { subject: string; count: number }[];
