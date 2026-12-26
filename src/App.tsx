@@ -20,6 +20,7 @@ import { BottomNav, DesktopSidebar, type TabId } from './components/BottomNav';
 import { Toast, type ToastMessage } from './components/Toast';
 import { GameModal } from './components/GameModal';
 import { HomeView } from './views/HomeView';
+import { PlannerView } from './views/PlannerView';
 import { TopicsView } from './views/TopicsView';
 import { RadarView } from './views/RadarView';
 import { RewardsView } from './views/RewardsView';
@@ -39,7 +40,7 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const VALID_TABS: TabId[] = ['home', 'topics', 'radar', 'rewards', 'shop'];
+const VALID_TABS: TabId[] = ['home', 'planner', 'topics', 'radar', 'rewards', 'shop'];
 
 function readTabFromHash(): TabId {
   const hash = window.location.hash.replace(/^#/, '').split('/')[0] as TabId;
@@ -397,6 +398,9 @@ export default function App() {
   }
 
   const affordableRewards = data.rewards.filter((r) => data.user.coins >= r.coin_cost).length;
+  const now = new Date();
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const pendingGoalsCount = (data.goals || []).filter((g) => g.date === todayKey && !g.completed).length;
 
   return (
     <div className="min-h-dvh flex">
@@ -408,6 +412,7 @@ export default function App() {
         }}
         mistakeCount={data.mistakes.active.length}
         affordableRewards={affordableRewards}
+        pendingGoalsCount={pendingGoalsCount}
         rank={data.rank}
         userName={data.user.name}
         cloudEmail={cloudUser?.email ?? null}
@@ -449,6 +454,9 @@ export default function App() {
                   onGoToTopics={() => navigateToTab('topics')}
                 />
               )}
+              {tab === 'planner' && (
+                <PlannerView data={data} onRefresh={refresh} onToast={showToast} />
+              )}
               {tab === 'topics' && (
                 <TopicsView
                   data={data}
@@ -489,6 +497,7 @@ export default function App() {
         }}
         mistakeCount={data.mistakes.active.length}
         affordableRewards={affordableRewards}
+        pendingGoalsCount={pendingGoalsCount}
       />
 
       <Toast toast={toast} />

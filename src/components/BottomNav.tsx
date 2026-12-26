@@ -1,34 +1,36 @@
-import { BookOpen, Gift, Home, Radar, ShoppingBag, Zap } from 'lucide-react';
+import { BookOpen, CheckSquare, Gift, Home, Radar, ShoppingBag, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { RankInfo } from '../types';
 
-export type TabId = 'home' | 'topics' | 'radar' | 'rewards' | 'shop';
+export type TabId = 'home' | 'planner' | 'topics' | 'radar' | 'rewards' | 'shop';
 
 interface BottomNavProps {
   active: TabId;
   onChange: (tab: TabId) => void;
   mistakeCount: number;
   affordableRewards: number;
+  pendingGoalsCount?: number;
 }
 
 const ITEMS: { id: TabId; label: string; desktopLabel: string; icon: typeof Home }[] = [
   { id: 'home', label: 'Play', desktopLabel: 'Play Arena', icon: Home },
+  { id: 'planner', label: 'Goals', desktopLabel: 'Daily Planner', icon: CheckSquare },
   { id: 'topics', label: 'Topics', desktopLabel: 'Weekly Topics', icon: BookOpen },
   { id: 'radar', label: 'Radar', desktopLabel: 'Weak Radar', icon: Radar },
   { id: 'rewards', label: 'Jar', desktopLabel: 'Reward Jar', icon: Gift },
   { id: 'shop', label: 'Shop', desktopLabel: 'Shop & Profile', icon: ShoppingBag },
 ];
 
-export function BottomNav({ active, onChange, mistakeCount, affordableRewards }: BottomNavProps) {
+export function BottomNav({ active, onChange, mistakeCount, affordableRewards, pendingGoalsCount = 0 }: BottomNavProps) {
   return (
     <nav
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 safe-pb pt-2 px-3 backdrop-blur-xl border-t"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 safe-pb pt-2 px-2 backdrop-blur-xl border-t"
       style={{
-        background: 'color-mix(in srgb, var(--surface) 88%, transparent)',
+        background: 'color-mix(in srgb, var(--surface) 92%, transparent)',
         borderColor: 'var(--border)',
       }}
     >
-      <div className="max-w-md mx-auto grid grid-cols-5 gap-1">
+      <div className="max-w-md mx-auto grid grid-cols-6 gap-0.5">
         {ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = active === item.id;
@@ -37,6 +39,8 @@ export function BottomNav({ active, onChange, mistakeCount, affordableRewards }:
               ? mistakeCount
               : item.id === 'rewards' && affordableRewards > 0
               ? affordableRewards
+              : item.id === 'planner' && pendingGoalsCount > 0
+              ? pendingGoalsCount
               : 0;
 
           return (
@@ -63,7 +67,7 @@ export function BottomNav({ active, onChange, mistakeCount, affordableRewards }:
                   <span
                     className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold flex items-center justify-center text-white"
                     style={{
-                      background: item.id === 'radar' ? 'var(--rose)' : 'var(--mint)',
+                      background: item.id === 'radar' ? 'var(--rose)' : item.id === 'planner' ? 'var(--amber)' : 'var(--mint)',
                     }}
                   >
                     {badge > 9 ? '9+' : badge}
@@ -93,6 +97,7 @@ export function DesktopSidebar({
   onChange,
   mistakeCount,
   affordableRewards,
+  pendingGoalsCount = 0,
   rank,
   userName,
   cloudEmail,
@@ -133,6 +138,8 @@ export function DesktopSidebar({
                 ? mistakeCount
                 : item.id === 'rewards' && affordableRewards > 0
                 ? affordableRewards
+                : item.id === 'planner' && pendingGoalsCount > 0
+                ? pendingGoalsCount
                 : 0;
 
             return (
@@ -166,7 +173,7 @@ export function DesktopSidebar({
                   <span
                     className="relative min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center text-white"
                     style={{
-                      background: item.id === 'radar' ? 'var(--rose)' : 'var(--mint)',
+                      background: item.id === 'radar' ? 'var(--rose)' : item.id === 'planner' ? 'var(--amber)' : 'var(--mint)',
                     }}
                   >
                     {badge > 9 ? '9+' : badge}
