@@ -11,10 +11,12 @@ import type {
   RankInfo,
   SessionCompleteResult,
   SessionRecord,
+  StudyRoadmap,
   Subject,
   UserProfile,
   WeeklyTopic,
 } from '../types';
+import { rebalanceRoadmap } from './roadmapScheduler';
 import {
   CLIENT_BADGES,
   CLIENT_POWERUP_CATALOG,
@@ -50,6 +52,7 @@ export function replaceRawPersistedState(incoming: PersistedState) {
     questions: mergedQuestions,
     dailyActivity: incoming.dailyActivity || backfillActivityFromSessions(incoming.sessions || []),
     goals: Array.isArray(incoming.goals) ? incoming.goals : [],
+    roadmaps: Array.isArray(incoming.roadmaps) ? incoming.roadmaps : [],
     seenIds: Array.isArray(incoming.seenIds) ? incoming.seenIds : [],
   };
   try {
@@ -69,6 +72,7 @@ interface PersistedState {
   rewards: CustomReward[];
   dailyActivity?: Record<string, { questions: number; sessions: number; xp: number; tasks?: number }>;
   goals?: DailyGoal[];
+  roadmaps?: StudyRoadmap[];
   seenIds?: string[];
   nextIds: { wt: number; session: number; reward: number };
 }
@@ -198,6 +202,7 @@ function createInitialState(): PersistedState {
     sessions: [],
     dailyActivity: {},
     goals: [],
+    roadmaps: [],
     rewards: CLIENT_STARTER_REWARDS.map((r, idx) => ({
       id: idx + 1,
       title: r.title,
@@ -235,6 +240,10 @@ function loadState(): PersistedState {
         }
         if (!Array.isArray(parsed.goals)) {
           parsed.goals = [];
+          added = true;
+        }
+        if (!Array.isArray(parsed.roadmaps)) {
+          parsed.roadmaps = [];
           added = true;
         }
         if (added) saveState(parsed);
@@ -317,6 +326,7 @@ export const localStore = {
       rewards: [...state.rewards].sort((a, b) => a.coin_cost - b.coin_cost || a.id - b.id),
       dailyActivity: state.dailyActivity || {},
       goals: state.goals || [],
+      roadmaps: state.roadmaps || [],
       meta: {
         totalQuestions: state.questions.filter((q) => q.source !== 'endless').length,
         subjectCounts: [...countsMap.entries()].map(([subject, count]) => ({ subject, count })),
@@ -862,5 +872,76 @@ export const localStore = {
     }
     saveState(state);
     return moved;
+  },
+
+  async saveRoadmap(roadmap: StudyRoadmap): Promise<StudyRoadmap> {
+    const state = loadState();
+    if (!state.roadmaps) state.roadmaps = [];
+    const idx = state.roadmaps.findIndex((r) => r.id === roadmap.id);
+    if (idx >= 0) state.roadmaps[idx] = roadmap;
+    else state.roadmaps.unshift(roadmap);
+    saveState(state);
+    return roadmap;
+  },
+
+  async deleteRoadmap(id: string) {
+    const state = loadState();
+    state.roadmaps = (state.roadmaps || []).filter((r) => r.id !== id);
+    saveState(state);
+    return { ok: true };
+  },
+
+  async toggleRoadmapTask(roadmapId: string, taskId: string) {
+    const state = loadState();
+    const rm = (state.roadmaps || []).find((r) => r.id === roadmapId);
+    if (!rm) throw new Error('Roadmap not found');
+    const task = rm.tasks.find((t) => t.id === taskId);
+    if (!task) throw new Error('Task not found');
+
+    if (!state.dailyActivity) state.dailyActivity = {};
+    if (!state.dailyActivity[task.date]) {
+      state.dailyActivity[task.date] = { questions: 0, sessions: 0, xp: 0, tasks: 0 };
+    }
+    const dayBucket = state.dailyActivity[task.date];
+
+    task.completed = !task.completed;
+    if (task.completed) {
+      task.completed_at = new Date().toISOString();
+      dayBucket.tasks = (dayBucket.tasks || 0) + 1;
+      dayBucket.xp = (dayBucket.xp || 0) + 15;
+      state.user.coins += 10;
+      state.user.total_xp += 15;
+
+      const today = getLocalDateKey();
+      if (task.date === today && state.user.last_played_date !== today) {
+        const y = new Date();
+        y.setDate(y.getDate() - 1);
+        state.user.daily_streak =
+          state.user.last_played_date === getLocalDateKey(y) ? state.user.daily_streak + 1 : 1;
+        state.user.last_played_date = today;
+      }
+    } else {
+      task.completed_at = undefined;
+      dayBucket.tasks = Math.max(0, (dayBucket.tasks || 0) - 1);
+      dayBucket.xp = Math.max(0, (dayBucket.xp || 0) - 15);
+      state.user.coins = Math.max(0, state.user.coins - 10);
+      state.user.total_xp = Math.max(0, state.user.total_xp - 15);
+    }
+
+    rm.updatedAt = new Date().toISOString();
+    const rank = computeRank(state.user.total_xp);
+    state.user.current_rank = rank.name;
+    saveState(state);
+    return { task: { ...task }, roadmap: { ...rm }, user: state.user, rank };
+  },
+
+  async rebalanceRoadmapById(roadmapId: string, mode: 'keep_deadline' | 'extend_deadline') {
+    const state = loadState();
+    const idx = (state.roadmaps || []).findIndex((r) => r.id === roadmapId);
+    if (idx < 0) throw new Error('Roadmap not found');
+    const res = rebalanceRoadmap(state.roadmaps![idx], getLocalDateKey(), mode);
+    state.roadmaps![idx] = res.updated;
+    saveState(state);
+    return res;
   },
 };

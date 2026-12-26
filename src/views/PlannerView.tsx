@@ -17,6 +17,7 @@ import {
 import { api } from '../lib/api';
 import { sfx } from '../lib/sound';
 import { StudyHeatmap } from '../components/StudyHeatmap';
+import { BookRoadmapSection } from '../components/BookRoadmapSection';
 import type { BootstrapData, DailyGoal, GoalSubject } from '../types';
 
 interface PlannerViewProps {
@@ -60,6 +61,7 @@ function formatDateLabel(dateKey: string, todayKey: string): string {
 
 export function PlannerView({ data, onRefresh, onToast }: PlannerViewProps) {
   const todayKey = useMemo(() => toDateKey(new Date()), []);
+  const [plannerTab, setPlannerTab] = useState<'daily' | 'roadmap'>('daily');
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState<GoalSubject>('General');
@@ -177,34 +179,74 @@ export function PlannerView({ data, onRefresh, onToast }: PlannerViewProps) {
           </p>
         </div>
 
-        {/* Date Switcher */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setSelectedDate((d) => addDays(d, -1))}
-            className="w-8 h-8 rounded-lg surface-card flex items-center justify-center active:scale-95 transition"
-            aria-label="Previous day"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedDate(todayKey)}
-            className="px-3 py-1.5 rounded-lg surface-card text-xs font-semibold flex items-center gap-1.5 tabular-nums min-w-[116px] justify-center"
-          >
-            <CalendarDays className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
-            {formatDateLabel(selectedDate, todayKey)}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedDate((d) => addDays(d, 1))}
-            className="w-8 h-8 rounded-lg surface-card flex items-center justify-center active:scale-95 transition"
-            aria-label="Next day"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+        {/* Date Switcher (only shown on Today's Goals tab) */}
+        {plannerTab === 'daily' && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSelectedDate((d) => addDays(d, -1))}
+              className="w-8 h-8 rounded-lg surface-card flex items-center justify-center active:scale-95 transition"
+              aria-label="Previous day"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedDate(todayKey)}
+              className="px-3 py-1.5 rounded-lg surface-card text-xs font-semibold flex items-center gap-1.5 tabular-nums min-w-[116px] justify-center"
+            >
+              <CalendarDays className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
+              {formatDateLabel(selectedDate, todayKey)}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedDate((d) => addDays(d, 1))}
+              className="w-8 h-8 rounded-lg surface-card flex items-center justify-center active:scale-95 transition"
+              aria-label="Next day"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* Mode Tabs: Today's Goals | Book Roadmap (Zenkai / TUF-style) */}
+      <div className="inline-grid grid-cols-2 gap-1 p-1 rounded-xl surface-soft">
+        <button
+          type="button"
+          onClick={() => setPlannerTab('daily')}
+          className="px-4 py-1.5 rounded-lg text-xs font-semibold transition"
+          style={{
+            background: plannerTab === 'daily' ? 'var(--surface)' : 'transparent',
+            color: plannerTab === 'daily' ? 'var(--text)' : 'var(--text-muted)',
+          }}
+        >
+          Today’s Goals
+        </button>
+        <button
+          type="button"
+          onClick={() => setPlannerTab('roadmap')}
+          className="px-4 py-1.5 rounded-lg text-xs font-semibold transition"
+          style={{
+            background: plannerTab === 'roadmap' ? 'var(--surface)' : 'transparent',
+            color: plannerTab === 'roadmap' ? 'var(--text)' : 'var(--text-muted)',
+          }}
+        >
+          Book Roadmap {(data.roadmaps?.length || 0) > 0 ? `(${data.roadmaps!.length})` : ''}
+        </button>
+      </div>
+
+      {plannerTab === 'roadmap' ? (
+        <div className="space-y-4">
+          <BookRoadmapSection data={data} onRefresh={onRefresh} onToast={onToast} />
+          <StudyHeatmap
+            dailyActivity={data.dailyActivity || {}}
+            dailyStreak={data.user.daily_streak}
+            colorMode={data.user.color_mode}
+          />
+        </div>
+      ) : (
+        <>
 
       {/* Main 2-column Desktop Split */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-4 items-start">
@@ -458,6 +500,8 @@ export function PlannerView({ data, onRefresh, onToast }: PlannerViewProps) {
         dailyStreak={data.user.daily_streak}
         colorMode={data.user.color_mode}
       />
+        </>
+      )}
 
       {/* End-of-Day Review Modal */}
       <AnimatePresence>

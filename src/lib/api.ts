@@ -135,6 +135,10 @@ const serverApi = {
   toggleGoal: localStore.toggleGoal,
   deleteGoal: localStore.deleteGoal,
   carryOverGoals: localStore.carryOverGoals,
+  saveRoadmap: localStore.saveRoadmap,
+  deleteRoadmap: localStore.deleteRoadmap,
+  toggleRoadmapTask: localStore.toggleRoadmapTask,
+  rebalanceRoadmapById: localStore.rebalanceRoadmapById,
 };
 
 export const api = IS_BROWSER_STORAGE ? localStore : serverApi;
