@@ -1,5 +1,5 @@
 import { toNodeHandler } from 'better-auth/node';
-import { ensureSchema, getAuth, isDbConfigured } from '../_lib/auth.js';
+import { ensureSchema, getAuth, isDbConfigured } from './_lib/auth.js';
 
 export default async function handler(req, res) {
   if (!isDbConfigured()) {
